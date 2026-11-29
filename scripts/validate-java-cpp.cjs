@@ -4,8 +4,14 @@
  * solution with the GENERATED harness, run it through a local Piston against
  * every test case, and compare normalized stdout to expectedStdout.
  *
- * This proves the generated java/cpp harnesses parse input and format output
- * exactly like the existing js/ts/python ones. Run AFTER gen-java-cpp.cjs.
+ * This proves the java/cpp harnesses in src/data/problem-runtime.json parse input
+ * and format output exactly like the existing js/ts/python ones: int arrays print
+ * with no spaces (`[1,2]`), booleans lowercase. Run it after any change to those
+ * harnesses; they are emitted by scripts/add-problems.py (untracked).
+ *
+ * REF below covers 26 of the 109 problems. The rest print `NO REF` and count as
+ * failures, so a full-catalog run is red until REF is extended - that is a gap in
+ * this script's reference solutions, not in the harnesses it checks.
  *
  * Usage: node scripts/validate-java-cpp.cjs            (defaults to localhost:2000)
  *        PISTON=http://localhost:2000/api/v2 node scripts/validate-java-cpp.cjs
