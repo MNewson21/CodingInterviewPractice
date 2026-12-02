@@ -7,7 +7,7 @@
  * This proves the java/cpp harnesses in src/data/problem-runtime.json parse input
  * and format output exactly like the existing js/ts/python ones: int arrays print
  * with no spaces (`[1,2]`), booleans lowercase. Run it after any change to those
- * harnesses; they are emitted by scripts/add-problems.py (untracked).
+ * harnesses; they are emitted by scripts/add-problems.py.
  *
  * REF below covers 26 of the 109 problems. The rest print `NO REF` and count as
  * failures, so a full-catalog run is red until REF is extended - that is a gap in
