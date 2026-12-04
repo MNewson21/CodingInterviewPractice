@@ -12,4 +12,4 @@ supabase/.branches/
 
 
 notes/
-scripts/add-problems.py
+__pycache__/
