@@ -16,18 +16,6 @@ https://github.com/user-attachments/assets/2809ad8b-c0d5-44ec-bec7-9cfa49908753
 
 
 ## Why this exists
-I have tried using many other sites to practice coding problems and to improve my abilities at coding. However, when using other websites, sometimes I may get stuck and the way to understand how to do it is to see the answer through already solved questions. I wanted to create something where if I got stuck, it woulnt show me the concrete implementation of it but rather steer me towards it through hinting at data structures to use and time complexities. 
-
-There are also some other features which I wanted to use aswell. One of my personal favourite features in a coding editor
-is autocomplete where it will show you some available methods and how to use them. I find this especially useful for Python since there are many methods in-built and it can be hard to remember the spelling and use of each method. So, within this project, I have included some key methods in the autocomplete so that for these practice questions, it will be easier to solve them since you can see what methods may be useful to use. 
-
-I also wanted to build this project, so that I can solve these current problems which are pretty standard across most similar coding practice sites, and I also wanted to experiment with making my own problems. This is because, you can get bored of doing a setlist of problems and so with this, you can create a problem and export it as a JSON so that you can reuse it or challenge someone else.
-
-
-
-
-
-## Who it's for
 
 I have tried a lot of other sites for practising coding problems, and the thing that kept
 bothering me was what happens when you get stuck. Usually the only way forward is to open
@@ -71,7 +59,7 @@ someone else to attempt.
   delete the ones you no longer want, and delete your account outright if you want to leave.
 
 The catalog holds 109 built-in problems, weighted towards the easier end: 55 easy, then 36
-medium and 18 hard.
+medium and 18 hard, and it keeps growing.
 
 > New here? The [**User Guide**](./docs/USER-GUIDE.md) walks through every feature properly.
 
@@ -85,7 +73,7 @@ holding a description, parameter metadata, test cases, and a per-language harnes
 harness is what adapts the same stdin fixture to each toolchain, so one authored problem
 yields a working Python stub and a working C++ stub without the author writing either.
 Adding a language is a matter of teaching the builder one more target rather than rewriting
-109 problems. The builder scripts emit these definitions, and `problems.data.test.ts` is a
+109 problems. `scripts/add-problems.py` emits these definitions, and `problems.data.test.ts` is a
 catalog integrity suite that fails the build if a problem is internally inconsistent.
 
 **The catalog ships in two halves.** Starter code, hidden harnesses and test cases are about
@@ -165,7 +153,7 @@ Lint config lives in `eslint.config.js` (flat config). It is mostly there for
 `eslint-plugin-react-hooks`, which catches the one class of bug the type checker is blind
 to - a hook called conditionally, or an effect whose dependency array has drifted from its
 body. Three environments are configured separately because they do not share globals: the
-browser/ESM app under `src/`, the CommonJS generators under `scripts/`, and the root
+browser/ESM app under `src/`, the CommonJS tooling under `scripts/`, and the root
 tooling config. `supabase/functions/` is excluded on purpose - it is Deno, and `deno.yml`
 lints it instead.
 
@@ -185,12 +173,6 @@ auto-save from the run-finished callback (`RunPanel`'s `onResults`) instead of a
 watching the results.
 
 
-## Types of Problems
-- It has many different lists of similar types of questions and their approaches
-- You can also revise these approaches with example code on the Revise page
-- The website has many questions of varying difficulty and I am constantly adding more
-
-
 ## Tech stack
 
 | Layer            | Choice                                            |
@@ -203,7 +185,7 @@ watching the results.
 | Auth + database  | Supabase (Postgres with Row Level Security)       |
 | AI proxy         | Supabase Edge Functions (Deno), provider-agnostic |
 | Code execution   | Self-hosted [Piston](https://github.com/engineer-man/piston) sandbox |
-| Testing          | Using Vitest and CI/CD pipeline / GitHub Actions |
+| Testing          | Vitest, run in CI by GitHub Actions               |
 | Linting          | ESLint (flat config) + `eslint-plugin-react-hooks` |
 
 ## License
