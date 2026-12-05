@@ -216,6 +216,22 @@ describe('failures the solver can act on', () => {
     expect(screen.getByText(/wait a few seconds/i)).toBeDefined();
   });
 
+  it('names the uninstalled language once, with no test rows to misread', async () => {
+    mockExecute.mockRejectedValue(
+      new PistonError(
+        'language-missing',
+        'Java is not installed on the code-execution service. Install that runtime on the sandbox (scripts/setup-piston.sh), or switch language.',
+      ),
+    );
+    render(<RunPanel problem={problem()} />);
+    await clickRun();
+
+    // The message is already user-facing, so the panel shows it verbatim...
+    expect(screen.getByText(/^Java is not installed/)).toBeDefined();
+    // ...and, unlike a code failure, it produces no per-case verdicts at all.
+    expect(screen.queryAllByText(/^(pass|fail|error)$/)).toHaveLength(0);
+  });
+
   it('explains a harness name mismatch', async () => {
     mockExecute.mockResolvedValue({
       run: stage({ stderr: "NameError: name 'solve' is not defined", code: 1 }),

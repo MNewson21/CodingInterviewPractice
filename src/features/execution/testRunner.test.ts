@@ -253,4 +253,24 @@ describe('runTests', () => {
       }),
     ).rejects.toThrow(/service down/);
   });
+
+  it('rethrows a missing language rather than blaming all three test cases for it', async () => {
+    // The sandbox lacking a toolchain says nothing about the submission, so it must not
+    // land as N identical error rows - the solver would read that as their code failing.
+    // ...Once, as above: a non-lazy mockRejectedValue is an unhandled rejection here.
+    mockExecute.mockRejectedValueOnce(new PistonError('language-missing', 'Java is not installed'));
+    await expect(
+      runTests({
+        language: 'java',
+        code: 'c',
+        testCases: [
+          { stdin: '1', expectedStdout: 'x' },
+          { stdin: '2', expectedStdout: 'y' },
+          { stdin: '3', expectedStdout: 'z' },
+        ],
+      }),
+    ).rejects.toThrow(/Java is not installed/);
+    // Stopped at the first case instead of asking for all three.
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+  });
 });

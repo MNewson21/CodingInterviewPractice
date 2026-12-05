@@ -1,3 +1,4 @@
+import { LANGUAGE_LABELS } from '../../lib/languages';
 import type { Language } from '../../types/problem';
 
 // Configurable so the app can target a self-hosted Piston, a whitelisted
@@ -42,8 +43,18 @@ const MEMORY_LIMIT_BYTES = 256 * 1024 * 1024; // 256 MB per run/compile
 // compile+run still completes before we abort.
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Distinguishes infrastructure failures from real run/compile errors so the UI can react. */
-export type PistonErrorKind = 'unavailable' | 'rate-limited' | 'runtime';
+/**
+ * Distinguishes infrastructure failures from real run/compile errors so the UI can react.
+ *
+ *   unavailable       the host is unreachable, timed out, or has no runtimes at all
+ *   rate-limited      the host is up but shedding our requests
+ *   language-missing  the host is up and provisioned, just not with this toolchain
+ *   runtime           /execute itself answered with an error for this submission
+ *
+ * Only 'runtime' says anything about the code that was submitted; `runTests` keys off
+ * that to decide whether a failure belongs on every test row or on the panel once.
+ */
+export type PistonErrorKind = 'unavailable' | 'rate-limited' | 'language-missing' | 'runtime';
 
 export class PistonError extends Error {
   kind: PistonErrorKind;
@@ -81,25 +92,54 @@ async function pistonFetch(path: string, init?: RequestInit): Promise<Response> 
 interface Runtime {
   language: string;
   version: string;
-  aliases: string[];
+  /** Optional on purpose: getRuntimes only proves the body is a non-empty array. */
+  aliases?: string[];
 }
 
 // Piston requires an explicit version per language; fetch the list once and cache.
+// Only a list we can actually resolve against is ever cached - see getRuntimes.
 let runtimesCache: Runtime[] | null = null;
 
 async function getRuntimes(): Promise<Runtime[]> {
   if (runtimesCache) return runtimesCache;
   const res = await pistonFetch('/runtimes');
   if (!res.ok) throw new PistonError('unavailable', `Failed to load Piston runtimes (${res.status}).`);
-  runtimesCache = (await res.json()) as Runtime[];
+  const body: unknown = await res.json().catch(() => null);
+
+  // Refuse to cache a list we cannot resolve anything against. The Piston image ships
+  // with ZERO runtimes installed (scripts/setup-piston.sh adds them), so a box that is
+  // up but not yet provisioned answers `[]` — caching that would pin every language to
+  // "missing" for the life of the tab, including after the packages land. A non-array
+  // body is worse: an HTML error page served with 200 by a reverse proxy would make
+  // `.find` throw a TypeError no caller is expecting. Throwing without caching means
+  // the next Run re-asks, so a box that gets fixed starts working without a reload.
+  if (!Array.isArray(body) || body.length === 0) {
+    throw new PistonError('unavailable', 'The code-execution service has no language runtimes installed.');
+  }
+
+  runtimesCache = body as Runtime[];
   return runtimesCache;
 }
 
 async function resolveVersion(language: Language): Promise<string> {
   const target = PISTON_LANGUAGE[language];
   const runtimes = await getRuntimes();
-  const match = runtimes.find((r) => r.language === target || r.aliases.includes(target));
-  if (!match) throw new Error(`Piston has no runtime for ${language}`);
+  const match = runtimes.find((r) => r.language === target || r.aliases?.includes(target));
+
+  // A reachable, provisioned sandbox that simply lacks this one toolchain. Typed as an
+  // infrastructure failure rather than a 'runtime' one so runTests reports it once,
+  // instead of hanging an identical "no runtime" stderr off every test case as though
+  // the submission were at fault. Routine rather than exotic: the small-box default in
+  // scripts/setup-piston.sh installs Python/JS/TS only, because the Java and C++
+  // toolchains do not fit comfortably on a 1 GB instance.
+  if (!match) {
+    throw new PistonError(
+      'language-missing',
+      `${LANGUAGE_LABELS[language]} is not installed on the code-execution service. ` +
+        'Install that runtime on the sandbox (scripts/setup-piston.sh), or switch language.',
+    );
+  }
+
   return match.version;
 }
 
