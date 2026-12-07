@@ -145,9 +145,11 @@ export async function runTests(params: {
       const { verdict, actual, stderr } = evaluate(response, tc.expectedStdout, judge);
       results.push({ name, verdict, input: tc.stdin, expected: normalize(tc.expectedStdout), actual, stderr });
     } catch (err) {
-      // Infrastructure failures (service down / rate-limited) hit every test the same
-      // way - surface them once to the caller instead of as N identical per-test rows.
-      if (err instanceof PistonError && (err.kind === 'unavailable' || err.kind === 'rate-limited')) {
+      // Infrastructure failures (service down, rate-limited, language not installed) hit
+      // every test the same way - surface them once to the caller instead of as N
+      // identical per-test rows. 'runtime' is the only kind that describes THIS
+      // submission, so it is the only one that belongs on a test row.
+      if (err instanceof PistonError && err.kind !== 'runtime') {
         throw err;
       }
       results.push({

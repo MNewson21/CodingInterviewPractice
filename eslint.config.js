@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
  * do not share globals or module systems, so each gets its own block:
  *
  *   src/            browser + ESM + TSX, the React app itself
- *   scripts/*.cjs   Node + CommonJS one-shot generators
+ *   scripts/*.cjs   Node + CommonJS tooling (the java/cpp harness validator)
  *   *.config.ts     Node-ish ESM tooling config
  *
  * supabase/functions/ is deliberately NOT linted here: it is Deno, with `npm:`/`jsr:`
