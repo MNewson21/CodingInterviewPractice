@@ -55,6 +55,9 @@ someone else to attempt.
   code sketch, and problems in the catalog to go and try it on.
 - Author your own problems through a form, or drag a `.json` file straight in. You can edit
   them in place afterwards and export any problem back out to share.
+- Track progress across sessions: solved counts by difficulty, a daily streak, time spent,
+  and a **review queue** of what to attempt next - the problems you started and never
+  finished, plus the ones you solved long enough ago to be worth redoing.
 - Sign in with Google or email to save sessions, then resume or replay them later. You can
   delete the ones you no longer want, and delete your account outright if you want to leave.
 
@@ -99,6 +102,15 @@ append-only log of edits rather than periodic snapshots, which is what makes scr
 arbitrary point possible. That log can reach a few megabytes per session, so the history and
 progress pages never select it. A generated column on the table carries the one fact those
 pages actually wanted, which is how much was typed.
+
+**What to practise next is derived, not stored.** The review queue is computed from the
+session rows that already exist, so there is no scheduling table to migrate, keep in sync,
+or backfill, and deleting a session genuinely un-does its effect on the queue. Problems
+you never finished rank above problems that have merely aged, because an abandoned attempt
+and an untouched problem are indistinguishable in the problem list - the checkmark is the
+only state it can show. The spacing ladder (3, 7, 21 then 60 days) keys off how many times
+you have solved a problem rather than its difficulty: repetition count already carries the
+retention signal, and one axis keeps the "due in 7 days" the page shows explainable.
 
 **Everything a user owns is isolated in the database.** Saved sessions and custom problems
 sit behind Postgres row level security, so a user can only ever reach their own rows, and

@@ -14,6 +14,7 @@ import {
   formatDuration,
   type DifficultyProgress,
 } from '../features/progress/progressStats';
+import { ReviewQueue } from '../features/progress/ReviewQueue';
 
 const difficultyBar: Record<Difficulty, string> = {
   easy: 'bg-green-500',
@@ -55,8 +56,13 @@ function DifficultyRow({ row }: { row: DifficultyProgress }) {
 /**
  * "Progress" page: aggregates the signed-in user's saved sessions into headline stats -
  * problems solved (overall and by difficulty), current daily streak, total practice
- * time, and language mix. Guests see a sign-in prompt. Linked from the home-page header
- * and the footer.
+ * time, and language mix - and turns the same sessions into the review queue of what to
+ * attempt again. Guests see a sign-in prompt. Linked from the home-page header and the
+ * footer.
+ *
+ * One fetch feeds everything: {@link listSessionSummaries} is metadata-only, and both
+ * {@link computeProgressStats} and {@link ReviewQueue} take that shape, so neither the
+ * stats nor the queue pulls a keystroke log.
  */
 export function ProgressPage() {
   usePageTitle('Progress');
@@ -109,7 +115,8 @@ export function ProgressPage() {
           <div>
             <h1 className="text-2xl font-bold">Your progress</h1>
             <p className="mt-1 text-sm text-zinc-400">
-              Solved problems, streak, and practice time from your saved sessions.
+              Solved problems, streak, practice time and what to redo next, from your
+              saved sessions.
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -164,6 +171,14 @@ export function ProgressPage() {
                 <StatCard value={formatDuration(stats.totalTimeMs)} label="Time practising" />
                 <StatCard value={String(stats.totalSessions)} label="Sessions saved" />
               </section>
+
+              {/*
+                The one actionable section, so it sits directly under the headline numbers
+                rather than below the breakdowns. `sessions` is non-null in this branch -
+                `stats` is derived from it - but TypeScript cannot see that through the
+                memo, and the fallback is unreachable rather than meaningful.
+              */}
+              <ReviewQueue sessions={sessions ?? []} catalog={problems} />
 
               <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
                 <h2 className="mb-4 text-sm font-semibold text-zinc-300">By difficulty</h2>
