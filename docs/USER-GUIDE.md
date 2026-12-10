@@ -95,7 +95,40 @@ them. The only exception is a session you explicitly **Share**: while shared, an
 its link can view that solution's code and keystroke replay (but not your account
 details). Unsharing revokes that access immediately.
 
-## 7. Custom problems
+## 7. Your progress
+
+The **Progress** link in the home-page header (signed in only) turns your saved sessions
+into a picture of how practice is going:
+
+- **Headline numbers** - problems solved out of the catalog, your current daily streak,
+  total time spent practising, and how many sessions you've saved. The streak counts
+  consecutive days with at least one session, in your own timezone, and stays alive until
+  you miss a full day.
+- **By difficulty** - solved out of available for easy, medium and hard separately, so a
+  pile of easy wins doesn't hide the fact you've not touched the hard ones.
+- **Worth another go** - a short worklist of what to attempt next, explained below.
+- **Language mix** - which languages you actually reach for across sessions.
+
+### Worth another go
+
+Two kinds of problem end up on this list:
+
+- **Unfinished** - you opened it and saved an attempt, but never got a solved run. The
+  problem list can't show you these: an attempt you gave up on looks exactly like a
+  problem you've never opened. The most recent attempt comes first, on the grounds that
+  the approach is probably still in your head.
+- **Due** - you solved it, but long enough ago that it's worth redoing from scratch. The
+  gap stretches each time you solve the same problem again: **3 days** after the first
+  solve, then 7, then 21, then 60 once you've solved it four times. The most overdue
+  problem comes first.
+
+Anything you've solved recently is left off deliberately - it's meant to be a list you
+can act on, not a second copy of the catalog. Click any row to open that problem in the
+IDE. Solving it again resets its clock to the next, longer gap.
+
+If the list is empty, everything you've attempted is solved and still recent.
+
+## 8. Custom problems
 
 Want to practise something that isn't in the built-in set? You can add your own.
 
@@ -108,7 +141,7 @@ Want to practise something that isn't in the built-in set? You can add your own.
 Custom problems support the same hidden test harness as the built-in ones, so authoring
 one feels just like the real thing and it gives you options to change the format of the required output.
 
-## 8. Accounts & privacy
+## 9. Accounts & privacy
 
 - **Signing in** unlocks saving sessions, replay history, and custom problems.
 - Your data + sessions and custom problems is **private to your account** and isn't
