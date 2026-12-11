@@ -123,8 +123,20 @@ Two kinds of problem end up on this list:
   problem comes first.
 
 Anything you've solved recently is left off deliberately - it's meant to be a list you
-can act on, not a second copy of the catalog. Click any row to open that problem in the
-IDE. Solving it again resets its clock to the next, longer gap.
+can act on, not a second copy of the catalog. Solving a problem again resets its clock to
+the next, longer gap.
+
+The two kinds of row behave differently when you click them, which is the point of
+separating them:
+
+- An **unfinished** row **reopens the attempt itself** - your code, your language and
+  your elapsed time, exactly as [resuming from your session history](#6-saved-sessions)
+  would. If you tried the same problem more than once, it reopens the newest attempt.
+  Save when you're done and it updates that same session rather than adding another.
+- A **due** row opens a **clean editor** with the starter code. You're being asked to
+  recall the solution, so handing you the one you wrote last month would defeat the
+  exercise - your old attempt is still in your session history if you want to compare
+  afterwards.
 
 If the list is empty, everything you've attempted is solved and still recent.
 

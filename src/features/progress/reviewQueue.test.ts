@@ -258,4 +258,58 @@ describe('buildReviewQueue', () => {
     );
     expect(queue[0].daysSince).toBe(0);
   });
+
+  describe('resumeSessionId', () => {
+    it('points an unfinished problem at its most recent attempt', () => {
+      // The row offers to pick the attempt back up, so it has to name the newest one -
+      // the earlier try has less of the work in it.
+      const queue = buildReviewQueue(
+        [
+          session({ id: 'newest', problemId: 'easy-1', status: 'in_progress', createdAt: daysAgoIso(2) }),
+          session({ id: 'oldest', problemId: 'easy-1', status: 'in_progress', createdAt: daysAgoIso(9) }),
+        ],
+        CATALOG,
+      );
+      expect(queue).toHaveLength(1);
+      expect(queue[0].resumeSessionId).toBe('newest');
+    });
+
+    it('resumes the latest attempt even when that attempt was abandoned', () => {
+      // `abandoned` is still where the code got to; the alternative is reopening an
+      // older, less complete try.
+      const queue = buildReviewQueue(
+        [
+          session({ id: 'gave-up', problemId: 'easy-1', status: 'abandoned', createdAt: daysAgoIso(1) }),
+          session({ id: 'earlier', problemId: 'easy-1', status: 'in_progress', createdAt: daysAgoIso(5) }),
+        ],
+        CATALOG,
+      );
+      expect(queue[0].reason).toBe('unfinished');
+      expect(queue[0].resumeSessionId).toBe('gave-up');
+    });
+
+    it('gives a due problem no resume target, so redoing it starts from scratch', () => {
+      // Reopening the solution you are being asked to recall would defeat the point.
+      const queue = buildReviewQueue(
+        [session({ id: 's1', problemId: 'easy-1', createdAt: daysAgoIso(10) })],
+        CATALOG,
+      );
+      expect(queue[0].reason).toBe('due');
+      expect(queue[0].resumeSessionId).toBeNull();
+    });
+
+    it('keeps the first of two attempts saved at the same moment', () => {
+      // Summaries arrive newest-first, so on a tie the earlier list position is the
+      // better guess at "latest".
+      const sameMoment = daysAgoIso(3);
+      const queue = buildReviewQueue(
+        [
+          session({ id: 'first-listed', problemId: 'easy-1', status: 'in_progress', createdAt: sameMoment }),
+          session({ id: 'second-listed', problemId: 'easy-1', status: 'in_progress', createdAt: sameMoment }),
+        ],
+        CATALOG,
+      );
+      expect(queue[0].resumeSessionId).toBe('first-listed');
+    });
+  });
 });

@@ -36,6 +36,7 @@ vi.mock('../features/sessions/sessions.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/sessions/sessions.api')>()),
   saveSession: vi.fn(),
   updateSession: vi.fn(),
+  getSession: vi.fn(),
 }));
 
 import { SessionPage } from './SessionPage';
@@ -43,14 +44,18 @@ import { listUserProblems } from '../features/problems/userProblems.api';
 import { useProblemsStore } from '../stores/useProblemsStore';
 import { useExecutionStore } from '../stores/useExecutionStore';
 import { useSessionStore } from '../stores/useSessionStore';
+import { useEditorStore } from '../stores/useEditorStore';
+import { useTimerStore } from '../stores/useTimerStore';
+import { useKeystrokeStore } from '../stores/useKeystrokeStore';
 import { runTests } from '../features/execution/testRunner';
 import type { TestResult } from '../features/execution/testRunner';
-import { saveSession } from '../features/sessions/sessions.api';
+import { getSession, saveSession } from '../features/sessions/sessions.api';
 import type { SessionRecord } from '../types/session';
 
 const mockList = vi.mocked(listUserProblems);
 const mockRunTests = vi.mocked(runTests);
 const mockSaveSession = vi.mocked(saveSession);
+const mockGetSession = vi.mocked(getSession);
 
 function result(verdict: TestResult['verdict']): TestResult {
   return { name: 'case', verdict, input: '', expected: '', actual: '', stderr: '' };
@@ -65,14 +70,33 @@ async function runWithVerdicts(...verdicts: TestResult['verdict'][]) {
   fireEvent.click(run);
 }
 
-function renderAt(problemId: string) {
+function renderAt(problemId: string, resumeId?: string) {
+  const path = `/session/${problemId}${resumeId ? `?session=${resumeId}` : ''}`;
   return render(
-    <MemoryRouter initialEntries={[`/session/${problemId}`]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/session/:problemId" element={<SessionPage />} />
       </Routes>
     </MemoryRouter>,
   );
+}
+
+/**
+ * Leftovers from a workspace the user had open before following a resume link. The
+ * stores are module singletons that survive the route change, so this is the real
+ * starting state of a resume - not a contrived one.
+ */
+const STALE_CODE = '# code from the problem I was looking at a minute ago';
+function seedPreviousWorkspace() {
+  useEditorStore.setState({ code: STALE_CODE, language: 'python' });
+  useTimerStore.setState({ elapsedMs: 987_000, running: false });
+  useSessionStore.setState({ saving: false, currentSessionId: 'someone-elses-session' });
+  useKeystrokeStore.setState({
+    events: [{ t: 1, range: { startLine: 1, startCol: 1, endLine: 1, endCol: 1 }, text: 'x', rangeLength: 0 }],
+    recording: true,
+    startTime: 1,
+    lastActivityAt: null,
+  });
 }
 
 beforeEach(() => {
@@ -86,6 +110,9 @@ beforeEach(() => {
   // Zustand stores are module singletons, so verdicts and save state leak between tests.
   useExecutionStore.getState().reset();
   useSessionStore.setState({ saving: false, currentSessionId: null });
+  useEditorStore.setState({ code: '', language: 'python' });
+  useTimerStore.getState().reset();
+  useKeystrokeStore.getState().reset();
   authUser = null;
   mockList.mockResolvedValue([]);
   mockSaveSession.mockResolvedValue({ id: 'session-1' } as SessionRecord);
@@ -147,5 +174,74 @@ describe('SessionPage', () => {
 
     await waitFor(() => expect(screen.getByText('1/1 passed')).toBeTruthy());
     expect(mockSaveSession).not.toHaveBeenCalled();
+  });
+
+  /**
+   * `?session=<id>` arrives from the review queue's unfinished rows and from session
+   * history's Edit links, both of which link by id out of a list fetched earlier - so
+   * the id can be dead by the time it is clicked. The failure paths matter more than
+   * the happy one: the stores outlive the route, so a resume that gives up halfway
+   * leaves the previous workspace on screen under this problem's title.
+   */
+  describe('resuming a saved session', () => {
+    beforeEach(() => {
+      authUser = { id: 'user-1' } as User;
+    });
+
+    it('seeds the workspace from the saved attempt', async () => {
+      seedPreviousWorkspace();
+      mockGetSession.mockResolvedValueOnce({
+        id: 'sess-7',
+        language: 'python',
+        code: 'def twoSum(nums, target): pass',
+        durationMs: 42_000,
+        keystrokes: [],
+      } as unknown as SessionRecord);
+
+      renderAt('two-sum', 'sess-7');
+
+      expect(await screen.findByText('Resumed - edit and Save to update.')).toBeTruthy();
+      expect(useEditorStore.getState().code).toBe('def twoSum(nums, target): pass');
+      expect(useTimerStore.getState().elapsedMs).toBe(42_000);
+      // Save must update this row rather than insert a second one.
+      expect(useSessionStore.getState().currentSessionId).toBe('sess-7');
+    });
+
+    it('starts a fresh attempt when the session has been deleted', async () => {
+      seedPreviousWorkspace();
+      mockGetSession.mockResolvedValueOnce(null);
+
+      renderAt('two-sum', 'gone');
+
+      expect(
+        await screen.findByText('That session no longer exists - starting a fresh attempt instead.'),
+      ).toBeTruthy();
+      // The assertion that matters: a leftover id would make Save overwrite an
+      // unrelated session with this problem's code.
+      expect(useSessionStore.getState().currentSessionId).toBeNull();
+      // Starter code, not the code from wherever the user just came from.
+      const { code } = useEditorStore.getState();
+      expect(code).not.toBe(STALE_CODE);
+      expect(code.length).toBeGreaterThan(0);
+      expect(useTimerStore.getState().elapsedMs).toBe(0);
+      // Recording restarted from empty, so the attempt is still replayable and does not
+      // open with another problem's keystrokes already in the log.
+      expect(useKeystrokeStore.getState().recording).toBe(true);
+      expect(useKeystrokeStore.getState().events).toEqual([]);
+    });
+
+    it('starts a fresh attempt when the lookup fails, and says why', async () => {
+      seedPreviousWorkspace();
+      mockGetSession.mockRejectedValueOnce(new Error('network down'));
+
+      renderAt('two-sum', 'sess-7');
+
+      expect(
+        await screen.findByText(/could not load that session \(network down\)/i),
+      ).toBeTruthy();
+      expect(useSessionStore.getState().currentSessionId).toBeNull();
+      expect(useEditorStore.getState().code).not.toBe(STALE_CODE);
+      expect(useKeystrokeStore.getState().recording).toBe(true);
+    });
   });
 });

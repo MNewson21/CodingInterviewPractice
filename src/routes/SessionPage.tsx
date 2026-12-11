@@ -123,13 +123,37 @@ export function SessionPage() {
   useEffect(() => {
     if (!problem) return;
 
+    // A clean attempt at this problem: starter code, a zeroed clock, and nothing carried
+    // over from whichever workspace was open before. Every one of these matters, because
+    // the stores are module singletons that outlive the route - see the resume-failure
+    // path below, which is the case where leaving one of them alone does damage.
+    const startFresh = () => {
+      // Read the language from the store rather than this render's closure: the resume
+      // path calls this from a settled promise, by which time a LanguageSelect switch
+      // would have made the closure stale. Same reasoning as handleSave below.
+      setCode(starterFor(problem, useEditorStore.getState().language));
+      resetTimer();
+      resetExecution();
+      resetAi();
+      setCurrentSessionId(null);
+      startRecording();
+    };
+
     if (resumeId) {
       let cancelled = false;
       getSession(resumeId)
         .then((s) => {
           if (cancelled) return;
           if (!s) {
-            setSaveMsg('Could not load that session.');
+            // Deleted since the link was built: both the progress page's review queue
+            // and the home page's session history link by id out of a list fetched
+            // earlier. Starting fresh matters far more than the message. Keeping the
+            // previous workspace would show another problem's code under this title and
+            // record no keystrokes - and currentSessionId would still point at the last
+            // resumed session, so Save would overwrite THAT row with this problem's
+            // code, quietly corrupting an unrelated saved attempt.
+            startFresh();
+            setSaveMsg('That session no longer exists - starting a fresh attempt instead.');
             return;
           }
           // Seed editor + timer from the saved attempt, then resume recording on top
@@ -144,19 +168,17 @@ export function SessionPage() {
           resumeRecording(s.keystrokes);
         })
         .catch((err) => {
-          if (!cancelled) setSaveMsg(err instanceof Error ? err.message : String(err));
+          if (cancelled) return;
+          startFresh();
+          const detail = err instanceof Error ? err.message : String(err);
+          setSaveMsg(`Could not load that session (${detail}) - starting a fresh attempt instead.`);
         });
       return () => {
         cancelled = true;
       };
     }
 
-    setCode(starterFor(problem, language));
-    resetTimer();
-    resetExecution();
-    resetAi();
-    setCurrentSessionId(null);
-    startRecording();
+    startFresh();
     // language switches are handled in LanguageSelect, so only depend on the problem id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem?.id, resumeId]);
