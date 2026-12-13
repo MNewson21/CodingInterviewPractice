@@ -23,7 +23,11 @@ function agoLabel(days: number): string {
 /** The one-line explanation under a row: why this problem is in the queue. */
 function itemDetail(item: ReviewItem): string {
   if (item.reason === 'unfinished') {
-    return `Attempted ${agoLabel(item.daysSince)}, not solved yet`;
+    const attempted = `Attempted ${agoLabel(item.daysSince)}, not solved yet`;
+    // The builder always names a session for an unfinished item, but the field is
+    // nullable, so the promise is only made when there is something to resume - a row
+    // must never offer your code back and then open an empty editor.
+    return item.resumeSessionId ? `${attempted} - picks up your code` : attempted;
   }
   const solves = item.timesSolved === 1 ? 'Solved once' : `Solved ${item.timesSolved} times`;
   const overdue =
@@ -35,10 +39,15 @@ function itemDetail(item: ReviewItem): string {
 
 function ReviewRow({ item }: { item: ReviewItem }) {
   const unfinished = item.reason === 'unfinished';
+  // Same shape of resume link as the home page's session history, which is the other
+  // place an unfinished attempt is reopened.
+  const to = item.resumeSessionId
+    ? `/session/${item.problem.id}?session=${item.resumeSessionId}`
+    : `/session/${item.problem.id}`;
   return (
     <li>
       <Link
-        to={`/session/${item.problem.id}`}
+        to={to}
         className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-900"
       >
         <span className="min-w-0">
@@ -70,9 +79,12 @@ function ReviewRow({ item }: { item: ReviewItem }) {
  * past their spacing interval.
  *
  * It reuses the session summaries the page already fetched rather than querying again,
- * so it costs no extra request. An empty queue is a real result worth rendering (every
- * attempt finished, nothing aged out yet), not a reason to hide the section - but with
- * no sessions at all there is nothing to say, and the page shows its own empty state.
+ * so it costs no extra request. Unfinished rows link straight back into the attempt they
+ * refer to (`?session=<id>`); due rows open a clean editor.
+ *
+ * An empty queue is a real result worth rendering (every attempt finished, nothing aged
+ * out yet), not a reason to hide the section - but with no sessions at all there is
+ * nothing to say, and the page shows its own empty state.
  */
 export function ReviewQueue({
   sessions,
@@ -102,7 +114,9 @@ export function ReviewQueue({
       <p className="mb-4 text-xs text-zinc-500">
         Attempts you never finished, plus solved problems you last saw long enough ago to
         be worth redoing - after {reviewIntervalDays(1)} days the first time, stretching
-        to {reviewIntervalDays(4)} once you have solved one four times.
+        to {reviewIntervalDays(4)} once you have solved one four times. Unfinished ones
+        reopen the code you left behind; a problem that is due starts fresh, so you have
+        to recall the solution rather than read it.
       </p>
 
       {queue.length === 0 ? (

@@ -2,8 +2,9 @@
  * `reviewQueue.test.ts` pins the ranking; this suite covers what the section does with
  * it - that each reason renders the wording it earns, that the preview cap hides the
  * tail behind a toggle, and that the two states which look like "nothing to show"
- * (an empty queue vs no sessions at all) stay distinguishable. Rows are links into a
- * session, so the tree needs a router.
+ * (an empty queue vs no sessions at all) stay distinguishable, and that an unfinished
+ * row resumes its saved attempt while a due one does not. Rows are links, so the tree
+ * needs a router.
  *
  * @vitest-environment jsdom
  */
@@ -82,14 +83,35 @@ describe('ReviewQueue', () => {
     expect(screen.queryByText('Two Sum')).toBeNull();
   });
 
-  it('labels an unfinished attempt and links into its session', () => {
+  it('labels an unfinished attempt and reopens the attempt itself', () => {
     renderQueue([
-      session({ problemId: 'lru-cache', status: 'in_progress', createdAt: daysAgoIso(3) }),
+      session({ id: 'sess-9', problemId: 'lru-cache', status: 'in_progress', createdAt: daysAgoIso(3) }),
     ]);
     expect(screen.getByText('Unfinished')).toBeTruthy();
-    expect(screen.getByText(/attempted 3 days ago, not solved yet/i)).toBeTruthy();
+    expect(
+      screen.getByText(/attempted 3 days ago, not solved yet - picks up your code/i),
+    ).toBeTruthy();
+    // The link must carry the session id: without it the page seeds starter code and
+    // the half-finished attempt this row is advertising is silently thrown away.
     expect(screen.getByRole('link', { name: /LRU Cache/ }).getAttribute('href')).toBe(
-      '/session/lru-cache',
+      '/session/lru-cache?session=sess-9',
+    );
+  });
+
+  it('reopens the newest attempt when a problem was tried more than once', () => {
+    renderQueue([
+      session({ id: 'newest', problemId: 'lru-cache', status: 'in_progress', createdAt: daysAgoIso(2) }),
+      session({ id: 'oldest', problemId: 'lru-cache', status: 'abandoned', createdAt: daysAgoIso(8) }),
+    ]);
+    expect(screen.getByRole('link', { name: /LRU Cache/ }).getAttribute('href')).toBe(
+      '/session/lru-cache?session=newest',
+    );
+  });
+
+  it('sends a due problem to a clean editor instead of its old solution', () => {
+    renderQueue([session({ id: 's1', problemId: 'two-sum', createdAt: daysAgoIso(10) })]);
+    expect(screen.getByRole('link', { name: /Two Sum/ }).getAttribute('href')).toBe(
+      '/session/two-sum',
     );
   });
 

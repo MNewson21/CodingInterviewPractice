@@ -108,9 +108,12 @@ session rows that already exist, so there is no scheduling table to migrate, kee
 or backfill, and deleting a session genuinely un-does its effect on the queue. Problems
 you never finished rank above problems that have merely aged, because an abandoned attempt
 and an untouched problem are indistinguishable in the problem list - the checkmark is the
-only state it can show. The spacing ladder (3, 7, 21 then 60 days) keys off how many times
-you have solved a problem rather than its difficulty: repetition count already carries the
-retention signal, and one axis keeps the "due in 7 days" the page shows explainable.
+only state it can show, and they reopen the saved attempt rather than a blank editor -
+a problem that is merely due starts from the starter code, because being handed the
+solution you are trying to recall is not practice. The spacing ladder (3, 7, 21 then 60
+days) keys off how many times you have solved a problem rather than its difficulty:
+repetition count already carries the retention signal, and one axis keeps the "due in 7
+days" the page shows explainable.
 
 **Everything a user owns is isolated in the database.** Saved sessions and custom problems
 sit behind Postgres row level security, so a user can only ever reach their own rows, and

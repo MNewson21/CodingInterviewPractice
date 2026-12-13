@@ -20,6 +20,16 @@ export interface ReviewItem {
   timesSolved: number;
   /** Days past the recommended interval. Always 0 for `unfinished`, which has no interval. */
   daysOverdue: number;
+  /**
+   * The saved session to reopen, or null to start from the starter code.
+   *
+   * Set for `unfinished` only, and it is the whole point of that reason: the row claims
+   * your half-written approach is still worth picking up, so it reopens the most recent
+   * attempt instead of throwing the code away. A `due` problem is deliberately redone
+   * from scratch - handing back the solution you are trying to recall would defeat the
+   * exercise.
+   */
+  resumeSessionId: string | null;
 }
 
 /**
@@ -62,6 +72,8 @@ interface Attempted {
   timesSolved: number;
   lastSolvedAt: Date | null;
   lastAttemptAt: Date;
+  /** Id of the session at `lastAttemptAt`, so an unfinished row can reopen that attempt. */
+  lastAttemptId: string;
 }
 
 /**
@@ -69,10 +81,11 @@ interface Attempted {
  *
  * Two things earn a place. An **unfinished** problem has sessions but no solved one -
  * the clearest signal in the data and the one the problem list cannot show, since an
- * abandoned attempt and an untouched problem both render without a checkmark. A **due**
- * problem was solved longer ago than {@link reviewIntervalDays} allows for its
- * repetition count. Anything solved recently enough is left out: the queue is a short
- * worklist, not another view of the catalog.
+ * abandoned attempt and an untouched problem both render without a checkmark, and it
+ * carries a {@link ReviewItem.resumeSessionId} so the attempt is continued rather than
+ * restarted. A **due** problem was solved longer ago than {@link reviewIntervalDays}
+ * allows for its repetition count, and is started fresh. Anything solved recently enough
+ * is left out: the queue is a short worklist, not another view of the catalog.
  *
  * Unfinished items outrank due ones, and within them the most recent attempt comes
  * first - momentum is worth more than age when the approach is still in your head.
@@ -106,6 +119,7 @@ export function buildReviewQueue(
         timesSolved: solved ? 1 : 0,
         lastSolvedAt: solved ? at : null,
         lastAttemptAt: at,
+        lastAttemptId: s.id,
       });
       continue;
     }
@@ -113,7 +127,12 @@ export function buildReviewQueue(
       seen.timesSolved += 1;
       if (!seen.lastSolvedAt || at > seen.lastSolvedAt) seen.lastSolvedAt = at;
     }
-    if (at > seen.lastAttemptAt) seen.lastAttemptAt = at;
+    // Strictly later only, so among sessions sharing a timestamp the first one in the
+    // list wins - and the API hands them over newest-first.
+    if (at > seen.lastAttemptAt) {
+      seen.lastAttemptAt = at;
+      seen.lastAttemptId = s.id;
+    }
   }
 
   const items: ReviewItem[] = [];
@@ -130,6 +149,7 @@ export function buildReviewQueue(
         daysSince: calendarDaysSince(a.lastAttemptAt, now),
         timesSolved: 0,
         daysOverdue: 0,
+        resumeSessionId: a.lastAttemptId,
       });
       continue;
     }
@@ -144,6 +164,7 @@ export function buildReviewQueue(
       daysSince,
       timesSolved: a.timesSolved,
       daysOverdue,
+      resumeSessionId: null,
     });
   }
 
