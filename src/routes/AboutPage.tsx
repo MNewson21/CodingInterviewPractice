@@ -50,7 +50,7 @@ export function AboutPage() {
 
         <section className="mt-6 rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 px-6 py-10 sm:px-10 sm:py-12">
           <p className="text-lg leading-relaxed text-zinc-300">
-            I&rsquo;m a second-year Computer Science student at the{' '}
+            I&rsquo;m a third-year Computer Science student at the{' '}
             <span className="font-semibold text-zinc-100">University of Nottingham</span>. I built
             CodingInterviewPractice for myself as a way to practice coding problems more effectively and not to be given the answer straight away - when I get stuck.
           </p>
