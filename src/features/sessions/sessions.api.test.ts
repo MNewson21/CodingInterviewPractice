@@ -3,15 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // `lib/supabaseClient` calls createClient() at module load, which throws under Node 20
 // (no WebSocket global). Mock it before importing anything that reaches it.
 const order = vi.fn<(column: string, opts: { ascending: boolean }) => unknown>();
-const select = vi.fn((_columns?: string) => ({ order }));
+const eq = vi.fn((_column: string, _value: string) => ({ order }));
+const select = vi.fn((_columns?: string) => ({ eq }));
 const from = vi.fn((_table: string) => ({ select }));
+const getAuthSession = vi.fn<() => Promise<{ data: { session: { user: { id: string } } | null } }>>();
 
 vi.mock('../../lib/supabaseClient', () => ({
   isSupabaseConfigured: false,
-  supabase: { from },
+  supabase: { from, auth: { getSession: getAuthSession } },
 }));
 
-const { listSessionSummaries, summaryFromRow } = await import('./sessions.api');
+const { AuthRequiredError, listSessionSummaries, summaryFromRow } = await import('./sessions.api');
 
 /** A metadata row as PostgREST returns it for the summary column list. */
 function row(overrides: Record<string, unknown> = {}) {
@@ -31,7 +33,9 @@ function row(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   from.mockClear();
   select.mockClear();
+  eq.mockClear();
   order.mockClear();
+  getAuthSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
   order.mockResolvedValue({ data: [row()], error: null });
 });
 
@@ -54,6 +58,19 @@ describe('listSessionSummaries', () => {
     const columns = select.mock.calls[0]![0]!;
     expect(columns).not.toContain('code');
     expect(columns).not.toContain('ai_review');
+  });
+
+  // RLS alone does not scope this: migration 0004 makes every shared session readable by
+  // every signed-in user, so an unfiltered list mixes in other people's attempts.
+  it("asks only for the caller's own sessions", async () => {
+    await listSessionSummaries();
+    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
+  });
+
+  it('rejects without querying when nobody is signed in', async () => {
+    getAuthSession.mockResolvedValue({ data: { session: null } });
+    await expect(listSessionSummaries()).rejects.toBeInstanceOf(AuthRequiredError);
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('requests every column the SessionSummary shape needs', async () => {
