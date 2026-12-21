@@ -1,5 +1,6 @@
 import type { ProblemMeta } from '../../types/problem';
 import type { SessionSummary } from '../../types/session';
+import { summarizeAttempts } from '../sessions/attempts';
 
 /** Why a problem is in the queue. */
 export type ReviewReason =
@@ -67,25 +68,16 @@ function calendarDaysSince(from: Date, now: Date): number {
   return Math.max(0, Math.round((startOfLocalDay(now) - startOfLocalDay(from)) / MS_PER_DAY));
 }
 
-/** What the sessions say about one problem. */
-interface Attempted {
-  timesSolved: number;
-  lastSolvedAt: Date | null;
-  lastAttemptAt: Date;
-  /** Id of the session at `lastAttemptAt`, so an unfinished row can reopen that attempt. */
-  lastAttemptId: string;
-}
-
 /**
  * Ranks the problems worth attempting again, most urgent first.
  *
  * Two things earn a place. An **unfinished** problem has sessions but no solved one -
- * the clearest signal in the data and the one the problem list cannot show, since an
- * abandoned attempt and an untouched problem both render without a checkmark, and it
- * carries a {@link ReviewItem.resumeSessionId} so the attempt is continued rather than
- * restarted. A **due** problem was solved longer ago than {@link reviewIntervalDays}
- * allows for its repetition count, and is started fresh. Anything solved recently enough
- * is left out: the queue is a short worklist, not another view of the catalog.
+ * the clearest signal in the data. The problem list marks these too, from the same
+ * {@link summarizeAttempts} fold, but only the queue ranks them. It carries a
+ * {@link ReviewItem.resumeSessionId} so the attempt is continued rather than restarted.
+ * A **due** problem was solved longer ago than {@link reviewIntervalDays} allows for its
+ * repetition count, and is started fresh. Anything solved recently enough is left out:
+ * the queue is a short worklist, not another view of the catalog.
  *
  * Unfinished items outrank due ones, and within them the most recent attempt comes
  * first - momentum is worth more than age when the approach is still in your head.
@@ -104,41 +96,10 @@ export function buildReviewQueue(
   catalog: ProblemMeta[],
   now: Date = new Date(),
 ): ReviewItem[] {
-  const byProblem = new Map<string, Attempted>();
-
-  for (const s of sessions) {
-    const at = new Date(s.createdAt);
-    // A row whose timestamp will not parse would otherwise poison every comparison it
-    // touches with NaN; drop it rather than rank it.
-    if (Number.isNaN(at.getTime())) continue;
-
-    const solved = s.status === 'solved';
-    const seen = byProblem.get(s.problemId);
-    if (!seen) {
-      byProblem.set(s.problemId, {
-        timesSolved: solved ? 1 : 0,
-        lastSolvedAt: solved ? at : null,
-        lastAttemptAt: at,
-        lastAttemptId: s.id,
-      });
-      continue;
-    }
-    if (solved) {
-      seen.timesSolved += 1;
-      if (!seen.lastSolvedAt || at > seen.lastSolvedAt) seen.lastSolvedAt = at;
-    }
-    // Strictly later only, so among sessions sharing a timestamp the first one in the
-    // list wins - and the API hands them over newest-first.
-    if (at > seen.lastAttemptAt) {
-      seen.lastAttemptAt = at;
-      seen.lastAttemptId = s.id;
-    }
-  }
-
   const items: ReviewItem[] = [];
   const byId = new Map(catalog.map((p) => [p.id, p]));
 
-  for (const [problemId, a] of byProblem) {
+  for (const [problemId, a] of summarizeAttempts(sessions)) {
     const problem = byId.get(problemId);
     if (!problem) continue;
 

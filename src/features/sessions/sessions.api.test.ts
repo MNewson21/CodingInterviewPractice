@@ -116,8 +116,8 @@ describe('listSessionSummaries', () => {
   });
 });
 
-// The home page fired this query once per consumer - useSolvedIds and SessionHistory mount
-// in the same commit - so a signed-in load issued two byte-identical requests.
+// The home page fired this query once per consumer - useProblemProgress and SessionHistory
+// mount in the same commit - so a signed-in load issued two byte-identical requests.
 describe('listSessionSummaries in-flight dedupe', () => {
   it('issues one query when two callers overlap', async () => {
     await Promise.all([listSessionSummaries(), listSessionSummaries()]);

@@ -196,8 +196,9 @@ let inFlightSummaries: Promise<SessionSummary[]> | null = null;
 
 export function listSessionSummaries(): Promise<SessionSummary[]> {
   // The home page mounts two independent consumers in the same commit - ProblemList's
-  // useSolvedIds and SessionHistory - so both effects fire in the same tick and issue
-  // byte-identical queries. Sharing the pending promise collapses them into one request.
+  // useProblemProgress and SessionHistory - so both effects fire in the same tick and
+  // issue byte-identical queries. Sharing the pending promise collapses them into one
+  // request.
   //
   // This deliberately coalesces rather than caches: the entry is cleared as soon as the
   // query settles, so navigating back after solving a problem still refetches and solved

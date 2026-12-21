@@ -55,6 +55,8 @@ someone else to attempt.
   code sketch, and problems in the catalog to go and try it on.
 - Author your own problems through a form, or drag a `.json` file straight in. You can edit
   them in place afterwards and export any problem back out to share.
+- See at a glance which problems you have solved and which you started but never finished,
+  filter the list down to either, and resume an unfinished attempt straight from its row.
 - Track progress across sessions: solved counts by difficulty, a daily streak, time spent,
   and a **review queue** of what to attempt next - the problems you started and never
   finished, plus the ones you solved long enough ago to be worth redoing.
@@ -106,14 +108,14 @@ pages actually wanted, which is how much was typed.
 **What to practise next is derived, not stored.** The review queue is computed from the
 session rows that already exist, so there is no scheduling table to migrate, keep in sync,
 or backfill, and deleting a session genuinely un-does its effect on the queue. Problems
-you never finished rank above problems that have merely aged, because an abandoned attempt
-and an untouched problem are indistinguishable in the problem list - the checkmark is the
-only state it can show, and they reopen the saved attempt rather than a blank editor -
-a problem that is merely due starts from the starter code, because being handed the
-solution you are trying to recall is not practice. The spacing ladder (3, 7, 21 then 60
-days) keys off how many times you have solved a problem rather than its difficulty:
-repetition count already carries the retention signal, and one axis keeps the "due in 7
-days" the page shows explainable.
+you never finished rank above problems that have merely aged, and they reopen the saved
+attempt rather than a blank editor. A problem that is merely due starts from the starter
+code, because being handed the solution you are trying to recall is not practice. The
+problem list and the track pages mark unfinished problems from the same derivation, so the
+pages cannot disagree about what is unfinished or which attempt to resume. The spacing
+ladder (3, 7, 21 then 60 days) keys off how many times you have solved a problem rather
+than its difficulty: repetition count already carries the retention signal, and one axis
+keeps the "due in 7 days" the page shows explainable.
 
 **Everything a user owns is isolated in the database.** Saved sessions and custom problems
 sit behind Postgres row level security, so a user can only ever reach their own rows, and
@@ -180,7 +182,7 @@ its recommended severity; the one deliberate adjustment is `no-unused-vars`, whi
 Of the rules, `react-hooks/set-state-in-effect` is the one that shaped the code most. It
 fires on an effect whose body writes React state synchronously, because that costs an
 extra render. Five sites tripped it and were reworked to derive the value instead of
-resetting it in an effect: `useSolvedIds` and `ProgressPage` tag their fetched data with
+resetting it in an effect: `useProblemProgress` and `ProgressPage` tag their fetched data with
 the user id it belongs to and fall back to the empty state when it does not match,
 `ReplayPlayer` derives "the playhead is at the end" rather than writing `playing` back,
 and `SessionPage` keys its save message to the problem being worked on and triggers

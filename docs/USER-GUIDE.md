@@ -12,6 +12,17 @@ problems though.
 The home page lists the built-in coding problems. Each shows its title and
 difficulty. Click one to open it in the IDE.
 
+If you're signed in, the list also shows where you stand with each problem:
+
+- **Solved (green tick)** - at least one of your saved attempts passed every test.
+- **Unfinished (amber dot)** - you saved an attempt but never got a solved run. These rows also get
+  a **Resume** button, which reopens your newest attempt with your code, language and
+  elapsed time. Clicking anywhere else on the row starts a fresh attempt as usual.
+
+Use the **All / Unsolved / Unfinished / Solved** buttons to narrow the list down.
+*Unsolved* means everything you haven't solved, including problems you've never opened;
+*Unfinished* is only the ones you've started. The same markers appear inside each track.
+
 If you're signed in, your recent attempts ("sessions") also appear here, each with
 **Edit**, **Replay**, and **Delete** actions (see [Saved sessions](#6-saved-sessions)).
 
@@ -113,10 +124,10 @@ into a picture of how practice is going:
 
 Two kinds of problem end up on this list:
 
-- **Unfinished** - you opened it and saved an attempt, but never got a solved run. The
-  problem list can't show you these: an attempt you gave up on looks exactly like a
-  problem you've never opened. The most recent attempt comes first, on the grounds that
-  the approach is probably still in your head.
+- **Unfinished** - you opened it and saved an attempt, but never got a solved run. These
+  are the same problems the [problem list](#1-picking-a-problem) marks with an amber dot. The
+  most recent attempt comes first, on the grounds that the approach is probably still in
+  your head.
 - **Due** - you solved it, but long enough ago that it's worth redoing from scratch. The
   gap stretches each time you solve the same problem again: **3 days** after the first
   solve, then 7, then 21, then 60 once you've solved it four times. The most overdue
