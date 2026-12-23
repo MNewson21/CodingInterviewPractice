@@ -3,26 +3,22 @@ import { ThemeSwitcher } from '../features/editor/ThemeSwitcher';
 import { SiteFooter } from '../components/SiteFooter';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useAuth } from '../lib/auth';
-import { useSolvedIds } from '../features/sessions/useSolvedIds';
+import { useProblemProgress } from '../features/sessions/useProblemProgress';
+import { ProblemRow } from '../features/problems/ProblemRow';
 import { getTrack, trackProblems } from '../features/tracks/tracks.data';
-
-const difficultyColor: Record<string, string> = {
-  easy: 'text-green-400',
-  medium: 'text-yellow-400',
-  hard: 'text-red-400',
-};
 
 /**
  * Track detail page (`/tracks/:trackId`): the ordered list of problems in one curated
- * track, each linking into a session. Signed-in users see solved ticks and a header count;
- * guests see the list without badges. Unknown track ids render a friendly not-found.
+ * track, each linking into a session. Signed-in users see solved and unfinished markers
+ * and header counts; guests see the list without them. Unknown track ids render a
+ * friendly not-found.
  */
 export function TrackDetailPage() {
   const { trackId } = useParams<{ trackId: string }>();
   const track = trackId ? getTrack(trackId) : undefined;
   usePageTitle(track ? track.title : 'Track not found');
   const { user } = useAuth();
-  const solvedIds = useSolvedIds();
+  const { solvedIds, unfinished } = useProblemProgress();
 
   if (!track) {
     return (
@@ -43,6 +39,7 @@ export function TrackDetailPage() {
 
   const problems = trackProblems(track);
   const solvedCount = problems.filter((p) => solvedIds.has(p.id)).length;
+  const unfinishedCount = problems.filter((p) => unfinished.has(p.id)).length;
 
   return (
     <div className="min-h-full bg-zinc-950 text-zinc-100">
@@ -63,35 +60,19 @@ export function TrackDetailPage() {
 
         <p className="mt-6 mb-2 text-xs text-zinc-500">
           {problems.length} problems{user ? ` · ${solvedCount} solved` : ''}
+          {unfinishedCount > 0 ? ` · ${unfinishedCount} unfinished` : ''}
         </p>
 
         <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-          {problems.map((p, i) => {
-            const solved = solvedIds.has(p.id);
-            return (
-              <li key={p.id}>
-                <Link
-                  to={`/session/${p.id}`}
-                  className={`flex items-center justify-between px-4 py-3 hover:bg-zinc-900 ${solved ? 'bg-emerald-500/10' : ''}`}
-                >
-                  <span className="flex items-center gap-3">
-                    <span className="w-5 text-right text-xs text-zinc-600">{i + 1}</span>
-                    <span
-                      className={`text-xs ${solved ? 'text-green-400' : 'text-transparent'}`}
-                      aria-hidden={!solved}
-                      title={solved ? 'Solved' : undefined}
-                    >
-                      ✓
-                    </span>
-                    <span className="font-medium">{p.title}</span>
-                  </span>
-                  <span className={`text-xs uppercase ${difficultyColor[p.difficulty]}`}>
-                    {p.difficulty}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {problems.map((p, i) => (
+            <ProblemRow
+              key={p.id}
+              problem={p}
+              position={i + 1}
+              solved={solvedIds.has(p.id)}
+              resumeSessionId={unfinished.get(p.id)}
+            />
+          ))}
         </ul>
 
         <SiteFooter />

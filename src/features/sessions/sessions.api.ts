@@ -167,11 +167,22 @@ export function summaryFromRow(r: SummaryRow): SessionSummary {
  * which {@link MAX_KEYSTROKES_BYTES} permits to reach ~3 MB per row - is never fetched
  * just to draw a solved badge or decide whether a Replay link belongs on a row. Use
  * {@link getSession} when the events themselves are needed.
+ *
+ * The owner filter is not redundant with RLS. Policies are OR'd together, and migration
+ * 0004 lets any signed-in user read any session its owner has shared - so without it,
+ * every other user's shared attempts arrive here looking like the caller's own.
  */
 async function fetchSessionSummaries(): Promise<SessionSummary[]> {
+  // The locally held session is enough: this only narrows the query, and RLS still
+  // decides what is readable, so it is not worth getUser()'s extra round trip.
+  const { data: auth } = await supabase.auth.getSession();
+  const userId = auth.session?.user.id;
+  if (!userId) throw new AuthRequiredError('You must be signed in to list your sessions.');
+
   const { data, error } = await supabase
     .from('sessions')
     .select(SUMMARY_COLUMNS)
+    .eq('user_id', userId)
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -185,8 +196,9 @@ let inFlightSummaries: Promise<SessionSummary[]> | null = null;
 
 export function listSessionSummaries(): Promise<SessionSummary[]> {
   // The home page mounts two independent consumers in the same commit - ProblemList's
-  // useSolvedIds and SessionHistory - so both effects fire in the same tick and issue
-  // byte-identical queries. Sharing the pending promise collapses them into one request.
+  // useProblemProgress and SessionHistory - so both effects fire in the same tick and
+  // issue byte-identical queries. Sharing the pending promise collapses them into one
+  // request.
   //
   // This deliberately coalesces rather than caches: the entry is cleared as soon as the
   // query settles, so navigating back after solving a problem still refetches and solved

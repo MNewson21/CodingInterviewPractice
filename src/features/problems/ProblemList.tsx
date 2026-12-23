@@ -1,29 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { Difficulty, ProblemMeta } from '../../types/problem';
 import { useAuth } from '../../lib/auth';
-import { useSolvedIds } from '../sessions/useSolvedIds';
-
-const difficultyColor: Record<string, string> = {
-  easy: 'text-green-400',
-  medium: 'text-yellow-400',
-  hard: 'text-red-400',
-};
+import { useProblemProgress } from '../sessions/useProblemProgress';
+import { ProblemRow } from './ProblemRow';
 
 const DIFFICULTIES: Array<Difficulty | 'all'> = ['all', 'easy', 'medium', 'hard'];
 
-type Status = 'all' | 'unsolved' | 'solved';
-const STATUSES: Status[] = ['all', 'unsolved', 'solved'];
+/**
+ * `unsolved` is everything without a solve, so it includes `unfinished`: the narrower
+ * filter is for picking work back up, the wider one for finding something left to do.
+ */
+type Status = 'all' | 'unsolved' | 'unfinished' | 'solved';
+const STATUSES: Status[] = ['all', 'unsolved', 'unfinished', 'solved'];
 
 /**
  * The built-in problem catalog with search, difficulty filter, tag filter,
- * solved-status filter, and per-problem solved state. Solved state comes from
- * {@link useSolvedIds}, shared with the tracks pages; guests see the list without
- * checkmarks and without the status filter.
+ * status filter, and per-problem solved/unfinished state. That state comes from
+ * {@link useProblemProgress}, shared with the tracks pages; guests see the list without
+ * markers and without the status filter.
  */
 export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
   const { user } = useAuth();
-  const solvedIds = useSolvedIds();
+  const { solvedIds, unfinished } = useProblemProgress();
   const [query, setQuery] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
@@ -42,6 +40,7 @@ export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
       if (difficulty !== 'all' && p.difficulty !== difficulty) return false;
       if (status === 'solved' && !solvedIds.has(p.id)) return false;
       if (status === 'unsolved' && solvedIds.has(p.id)) return false;
+      if (status === 'unfinished' && !unfinished.has(p.id)) return false;
       // Tag filter is AND: a problem must carry every selected tag.
       if (selectedTags.size > 0 && ![...selectedTags].every((t) => p.tags.includes(t)))
         return false;
@@ -51,11 +50,17 @@ export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
         p.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [problems, query, difficulty, status, selectedTags, solvedIds]);
+  }, [problems, query, difficulty, status, selectedTags, solvedIds, unfinished]);
 
   const solvedCount = useMemo(
     () => problems.filter((p) => solvedIds.has(p.id)).length,
     [problems, solvedIds],
+  );
+  // Counted over the catalog rather than taken from `unfinished.size`, which also holds
+  // attempts at custom problems this list does not show.
+  const unfinishedCount = useMemo(
+    () => problems.filter((p) => unfinished.has(p.id)).length,
+    [problems, unfinished],
   );
 
   const toggleTag = (tag: string) =>
@@ -174,6 +179,7 @@ export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
             <span>
               Showing {filtered.length} of {problems.length}
               {user ? ` · ${solvedCount} solved` : ''}
+              {unfinishedCount > 0 ? ` · ${unfinishedCount} unfinished` : ''}
             </span>
             {hasActiveFilters && (
               <button
@@ -194,41 +200,15 @@ export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-          {filtered.map((p) => {
-            const solved = solvedIds.has(p.id);
-            return (
-              <li key={p.id}>
-                <Link
-                  to={`/session/${p.id}`}
-                  className={`flex items-center justify-between px-4 py-3 hover:bg-zinc-900 ${solved ? 'bg-emerald-500/10' : ''}`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={`text-xs ${solved ? 'text-green-400' : 'text-transparent'}`}
-                      aria-hidden={!solved}
-                      title={solved ? 'Solved' : undefined}
-                    >
-                      ✓
-                    </span>
-                    <span className="font-medium">{p.title}</span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {p.tags.slice(0, 2).map((t) => (
-                      <span
-                        key={t}
-                        className="hidden rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400 sm:inline"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                    <span className={`text-xs uppercase ${difficultyColor[p.difficulty]}`}>
-                      {p.difficulty}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {filtered.map((p) => (
+            <ProblemRow
+              key={p.id}
+              problem={p}
+              solved={solvedIds.has(p.id)}
+              resumeSessionId={unfinished.get(p.id)}
+              tagCount={2}
+            />
+          ))}
         </ul>
       )}
     </div>
