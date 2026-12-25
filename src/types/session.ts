@@ -53,8 +53,8 @@ export interface SessionSummary {
 }
 
 /**
- * The subset of a session readable by a link-holder who is not the owner. Mirrors the
- * column-level grant in migration 0004 — deliberately omits userId and aiReview.
+ * The subset of a session readable by a link-holder who is not the owner. Mirrors what
+ * get_shared_replay returns (migration 0007) - deliberately omits userId and aiReview.
  */
 export interface SharedReplay {
   id: string;
