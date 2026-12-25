@@ -66,7 +66,18 @@ async function runWithVerdicts(...verdicts: TestResult['verdict'][]) {
   authUser = { id: 'user-1' } as User;
   mockRunTests.mockResolvedValue(verdicts.map(result));
   renderAt('two-sum');
-  const run = await waitFor(() => screen.getByRole('button', { name: 'Run tests' }));
+  await clickRun();
+}
+
+/**
+ * Click Run once the page is ready for it. The button is painted a moment before the
+ * effect that seeds the starter code runs, and a click in that gap is correctly answered
+ * with "Write some code before running the tests" - so finding the button is not enough,
+ * and tests that stopped there failed now and then.
+ */
+async function clickRun() {
+  const run = await screen.findByRole('button', { name: 'Run tests' });
+  await waitFor(() => expect(useEditorStore.getState().code).not.toBe(''));
   fireEvent.click(run);
 }
 
@@ -170,7 +181,7 @@ describe('SessionPage', () => {
   it('does not auto-save for a guest', async () => {
     mockRunTests.mockResolvedValue([result('pass')]);
     renderAt('two-sum');
-    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'Run tests' })));
+    await clickRun();
 
     await waitFor(() => expect(screen.getByText('1/1 passed')).toBeTruthy());
     expect(mockSaveSession).not.toHaveBeenCalled();
