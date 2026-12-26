@@ -3,17 +3,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // `lib/supabaseClient` calls createClient() at module load, which throws under Node 20
 // (no WebSocket global). Mock it before importing anything that reaches it.
 const order = vi.fn<(column: string, opts: { ascending: boolean }) => unknown>();
-const eq = vi.fn((_column: string, _value: string) => ({ order }));
+const maybeSingle = vi.fn<() => Promise<{ data: unknown; error: { message: string } | null }>>();
+interface Filtered { order: typeof order; maybeSingle: typeof maybeSingle; eq: typeof eq }
+const eq = vi.fn((_column: string, _value: string): Filtered => ({ order, maybeSingle, eq }));
 const select = vi.fn((_columns?: string) => ({ eq }));
 const from = vi.fn((_table: string) => ({ select }));
+const rpc = vi.fn((_fn: string, _args: Record<string, unknown>) => ({ maybeSingle }));
 const getAuthSession = vi.fn<() => Promise<{ data: { session: { user: { id: string } } | null } }>>();
 
 vi.mock('../../lib/supabaseClient', () => ({
   isSupabaseConfigured: false,
-  supabase: { from, auth: { getSession: getAuthSession } },
+  supabase: { from, rpc, auth: { getSession: getAuthSession } },
 }));
 
-const { AuthRequiredError, listSessionSummaries, summaryFromRow } = await import('./sessions.api');
+const { AuthRequiredError, getSession, getSharedReplay, listSessionSummaries, summaryFromRow } =
+  await import('./sessions.api');
 
 /** A metadata row as PostgREST returns it for the summary column list. */
 function row(overrides: Record<string, unknown> = {}) {
@@ -35,6 +39,8 @@ beforeEach(() => {
   select.mockClear();
   eq.mockClear();
   order.mockClear();
+  rpc.mockClear();
+  maybeSingle.mockResolvedValue({ data: null, error: null });
   getAuthSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
   order.mockResolvedValue({ data: [row()], error: null });
 });
@@ -60,8 +66,8 @@ describe('listSessionSummaries', () => {
     expect(columns).not.toContain('ai_review');
   });
 
-  // RLS alone does not scope this: migration 0004 makes every shared session readable by
-  // every signed-in user, so an unfiltered list mixes in other people's attempts.
+  // Not left to RLS: policies are OR'd, so while migration 0004's sharing policy existed an
+  // unfiltered list mixed in every session anyone had shared.
   it("asks only for the caller's own sessions", async () => {
     await listSessionSummaries();
     expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
@@ -179,5 +185,43 @@ describe('summaryFromRow', () => {
 
   it('preserves a null duration rather than coercing it to zero', () => {
     expect(summaryFromRow(row({ duration_ms: null }) as never).durationMs).toBeNull();
+  });
+});
+
+describe('getSession', () => {
+  it("looks only among the caller's own sessions", async () => {
+    await getSession('sess-1');
+    expect(eq).toHaveBeenCalledWith('id', 'sess-1');
+    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
+  });
+
+  // A visitor whose link has been unshared lands here. They have no access to the table,
+  // so asking would show them a raw "permission denied" instead of "not found".
+  it('returns null without querying when nobody is signed in', async () => {
+    getAuthSession.mockResolvedValue({ data: { session: null } });
+    await expect(getSession('sess-1')).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe('getSharedReplay', () => {
+  it('asks the database function by id and never reads the table', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { ...row(), code: 'x = 1', keystrokes: null },
+      error: null,
+    });
+    const replay = await getSharedReplay('sess-1');
+    expect(rpc).toHaveBeenCalledWith('get_shared_replay', { p_session_id: 'sess-1' });
+    expect(from).not.toHaveBeenCalled();
+    expect(replay).toMatchObject({ id: 'sess-1', problemId: 'two-sum', code: 'x = 1', keystrokes: [] });
+  });
+
+  it('returns null for a session that is not shared', async () => {
+    await expect(getSharedReplay('sess-1')).resolves.toBeNull();
+  });
+
+  it('reports a failed lookup rather than calling it not found', async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    await expect(getSharedReplay('sess-1')).rejects.toThrow('offline');
   });
 });
