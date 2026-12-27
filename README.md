@@ -123,6 +123,14 @@ the policy is enforced by the database rather than by application code rememberi
 Custom problems are stored as a single jsonb blob of the problem definition, which means new
 optional fields need no migration.
 
+Sharing a replay is the one deliberate exception, and it goes through a database function
+rather than a wider policy. A policy can say which rows are visible but not that the visitor
+must already have the link, so a "shared rows are readable" policy also makes them listable.
+`get_shared_replay(id)` returns one shared attempt, without the owner's id or AI feedback,
+and nobody else has any access to the table. `databaseAccess.test.ts` checks this by running
+the real migrations on an in-process Postgres (PGlite), because the rest of the suite mocks
+Supabase and so cannot notice a policy or grant that is wrong.
+
 **AI stays behind a proxy.** Hints and reviews go through Supabase Edge Functions, so no API
 key is ever in the browser bundle, and the provider can be swapped without touching the
 frontend. The Big-O estimator is deliberately not an AI call at all. It runs locally, costs
@@ -148,6 +156,11 @@ and optional:
 | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`    | Your Supabase project, which backs sign-in and saved sessions. Leave both unset and the editor still works, you just cannot sign in or save anything. |
 
 Put them in a `.env.local` at the project root, noting the leading dot.
+
+A Supabase project also needs the tables: run the files in `supabase/migrations/` in number
+order, in the SQL editor or with the Supabase CLI. On a site that is already live, 0007 and
+0008 go either side of a deploy - run 0007, deploy the web app, then run 0008. The comments
+at the top of each say what breaks otherwise.
 
 ### Scripts
 

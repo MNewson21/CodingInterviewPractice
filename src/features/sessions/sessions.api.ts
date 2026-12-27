@@ -79,6 +79,16 @@ async function requireUserId(): Promise<string> {
   return userId;
 }
 
+/**
+ * The signed-in user's id from the locally held session, or null. For reads only: it just
+ * narrows a query whose results RLS decides anyway, so it is not worth the round trip
+ * {@link requireUserId} makes to check the token before a write.
+ */
+async function localUserId(): Promise<string | null> {
+  const { data: auth } = await supabase.auth.getSession();
+  return auth.session?.user.id ?? null;
+}
+
 export async function saveSession(input: SaveSessionInput): Promise<SessionRecord> {
   const userId = await requireUserId();
 
@@ -168,15 +178,13 @@ export function summaryFromRow(r: SummaryRow): SessionSummary {
  * just to draw a solved badge or decide whether a Replay link belongs on a row. Use
  * {@link getSession} when the events themselves are needed.
  *
- * The owner filter is not redundant with RLS. Policies are OR'd together, and migration
- * 0004 lets any signed-in user read any session its owner has shared - so without it,
- * every other user's shared attempts arrive here looking like the caller's own.
+ * The owner filter states what this query means rather than leaning on RLS to imply it.
+ * Policies are OR'd together, so any policy that widens what a user may read also widens
+ * an unfiltered list: migration 0004 did exactly that, and other users' shared attempts
+ * arrived here looking like the caller's own until 0008 removed it.
  */
 async function fetchSessionSummaries(): Promise<SessionSummary[]> {
-  // The locally held session is enough: this only narrows the query, and RLS still
-  // decides what is readable, so it is not worth getUser()'s extra round trip.
-  const { data: auth } = await supabase.auth.getSession();
-  const userId = auth.session?.user.id;
+  const userId = await localUserId();
   if (!userId) throw new AuthRequiredError('You must be signed in to list your sessions.');
 
   const { data, error } = await supabase
@@ -223,11 +231,21 @@ export async function deleteSession(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * One of the caller's own sessions in full, or null when there is no such session or it
+ * is not theirs. A signed-out visitor owns nothing, so they get null without a request:
+ * they have no access to the table, and asking would surface a raw "permission denied"
+ * to someone who only followed a link that has since been unshared.
+ */
 export async function getSession(id: string): Promise<SessionRecord | null> {
+  const userId = await localUserId();
+  if (!userId) return null;
+
   const { data, error } = await supabase
     .from('sessions')
     .select()
     .eq('id', id)
+    .eq('user_id', userId)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
@@ -252,22 +270,20 @@ export async function setSessionPublic(id: string, isPublic: boolean): Promise<v
 
 /**
  * Fetch the public, read-only view of a shared session - readable by anyone with the
- * link (including signed-out visitors). Only the columns granted to `anon` in migration
- * 0004 are selected; user_id and ai_review are never exposed. Returns null when the id
- * doesn't exist or hasn't been shared.
+ * link (including signed-out visitors). Goes through the get_shared_replay function
+ * (migration 0007) rather than the table, because a function can insist on being given an
+ * id where an RLS policy cannot: shared sessions can be opened but not listed. It never
+ * returns user_id or ai_review. Returns null when the id doesn't exist or isn't shared.
  */
 export async function getSharedReplay(id: string): Promise<SharedReplay | null> {
   const { data, error } = await supabase
-    .from('sessions')
-    .select('id, problem_id, language, code, status, duration_ms, keystrokes, created_at')
-    .eq('id', id)
-    .eq('is_public', true)
+    .rpc('get_shared_replay', { p_session_id: id })
     .maybeSingle();
 
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  const r = data as Omit<SessionRow, 'user_id' | 'ai_review' | 'is_public'>;
+  const r = data as Omit<SessionRow, 'user_id' | 'ai_review' | 'is_public' | 'keystroke_count'>;
   return {
     id: r.id,
     problemId: r.problem_id,
