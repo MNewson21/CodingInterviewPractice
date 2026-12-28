@@ -44,6 +44,7 @@ vi.mock('../features/problems/problems.data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/problems/problems.data')>()),
   loadProblemRuntime: vi.fn(),
 }));
+vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { id: 'user-1' }, loading: false }) }));
 vi.mock('../features/problems/userProblems.api', () => ({ listUserProblems: vi.fn() }));
 
 import { ReplayPage } from './ReplayPage';
@@ -105,7 +106,7 @@ function renderAt(sessionId: string) {
 beforeEach(() => {
   // The store is a module singleton that latches `loaded`; each test needs it cold,
   // because `resolving` stays true until the custom set has settled.
-  useProblemsStore.setState({ custom: [], loaded: false, loading: false, error: null });
+  useProblemsStore.setState({ ownerId: undefined, custom: [], loaded: false, loading: false, error: null });
   mockList.mockResolvedValue([]);
   mockRuntime.mockResolvedValue(runtime);
   mockShared.mockResolvedValue(null);

@@ -9,6 +9,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
+// Only a signed-in user has custom problems, so that is who these tests are.
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { id: 'user-1' }, loading: false }) }));
 vi.mock('./userProblems.api', () => ({ listUserProblems: vi.fn() }));
 
 import { useProblem } from './useProblem';
@@ -33,7 +35,7 @@ const customProblem: Problem = {
 
 beforeEach(() => {
   // The store is a module singleton that latches `loaded`; each test needs it cold.
-  useProblemsStore.setState({ custom: [], loaded: false, loading: false, error: null });
+  useProblemsStore.setState({ ownerId: undefined, custom: [], loaded: false, loading: false, error: null });
   mockList.mockResolvedValue([]);
 });
 

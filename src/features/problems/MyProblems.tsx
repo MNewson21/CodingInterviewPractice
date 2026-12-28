@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Problem } from '../../types/problem';
 import { useProblemsStore } from '../../stores/useProblemsStore';
 import { downloadProblem } from './problemFile';
+import { useCustomProblems } from './useCustomProblems';
 import { deleteUserProblem } from './userProblems.api';
 
 const difficultyColor: Record<string, string> = {
@@ -11,10 +12,7 @@ const difficultyColor: Record<string, string> = {
 };
 
 export function MyProblems({ onEdit }: { onEdit?: (p: Problem) => void }) {
-  const custom = useProblemsStore((s) => s.custom);
-  const loaded = useProblemsStore((s) => s.loaded);
-  const loading = useProblemsStore((s) => s.loading);
-  const error = useProblemsStore((s) => s.error);
+  const { custom, loaded, error } = useCustomProblems();
   const removeCustom = useProblemsStore((s) => s.removeCustom);
 
   async function handleDelete(id: string) {
@@ -28,7 +26,7 @@ export function MyProblems({ onEdit }: { onEdit?: (p: Problem) => void }) {
   }
 
   if (error) return <p className="text-xs text-red-400">Could not load your problems: {error}</p>;
-  if (!loaded && loading) return <p className="text-xs text-zinc-600">Loading your problems…</p>;
+  if (!loaded) return <p className="text-xs text-zinc-600">Loading your problems…</p>;
   if (custom.length === 0) {
     return <p className="text-xs text-zinc-600">No custom problems yet. Drop a .json above to add one.</p>;
   }

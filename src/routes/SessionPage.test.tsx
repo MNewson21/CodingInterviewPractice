@@ -117,7 +117,7 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }) as unknown as typeof window.matchMedia;
-  useProblemsStore.setState({ custom: [], loaded: false, loading: false, error: null });
+  useProblemsStore.setState({ ownerId: undefined, custom: [], loaded: false, loading: false, error: null });
   // Zustand stores are module singletons, so verdicts and save state leak between tests.
   useExecutionStore.getState().reset();
   useSessionStore.setState({ saving: false, currentSessionId: null });

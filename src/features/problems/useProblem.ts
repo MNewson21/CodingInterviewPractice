@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Problem, ProblemMeta, ProblemRuntime } from '../../types/problem';
-import { useProblemsStore } from '../../stores/useProblemsStore';
 import { getProblemMeta, loadProblemRuntime } from './problems.data';
+import { useCustomProblems } from './useCustomProblems';
 
 /**
  * Resolve a problem id to a full {@link Problem} for the pages that need to run or
@@ -20,12 +20,7 @@ export function useProblem(problemId: string | undefined): {
   meta: ProblemMeta | undefined;
   resolving: boolean;
 } {
-  const custom = useProblemsStore((s) => s.custom);
-  const customLoaded = useProblemsStore((s) => s.loaded);
-  const loadCustom = useProblemsStore((s) => s.load);
-  useEffect(() => {
-    loadCustom();
-  }, [loadCustom]);
+  const { custom, loaded: customLoaded } = useCustomProblems();
 
   const meta = problemId ? getProblemMeta(problemId) : undefined;
 
