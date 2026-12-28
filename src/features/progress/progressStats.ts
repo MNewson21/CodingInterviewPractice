@@ -8,10 +8,12 @@ export interface DifficultyProgress {
 }
 
 export interface ProgressStats {
-  /** Unique problems with at least one solved session. */
+  /** Built-in problems with at least one solved session. */
   solvedCount: number;
-  /** Unique problems with any session (solved or not). */
+  /** Built-in problems with any session (solved or not). */
   attemptedCount: number;
+  /** The same count over the user's own problems. */
+  own: { solved: number; total: number };
   /** Total saved sessions across all problems. */
   totalSessions: number;
   /** Summed duration of every session, in milliseconds. */
@@ -55,8 +57,14 @@ function computeStreak(activeDays: Set<string>): number {
 
 /**
  * Aggregates a user's saved sessions into the headline numbers shown on the Progress
- * page. Difficulty denominators come from the built-in catalog; solved/attempted counts
- * are by unique problem (a problem solved twice still counts once).
+ * page. Solved/attempted counts are by unique problem (a problem solved twice still
+ * counts once).
+ *
+ * Built-in and custom problems are counted apart. The page shows `solvedCount` out of the
+ * size of the catalog, so it may only count problems in the catalog: mixing in custom ones
+ * could read "39 / 38". A problem in neither list - a custom one since deleted - counts
+ * towards neither, but its sessions still count as sessions, practice time and streak days,
+ * because that work was still done.
  *
  * Takes {@link SessionSummary} rather than {@link SessionRecord}: none of these numbers
  * need `code` or the keystroke log, so the Progress page fetches metadata only.
@@ -64,6 +72,7 @@ function computeStreak(activeDays: Set<string>): number {
 export function computeProgressStats(
   sessions: SessionSummary[],
   catalog: ProblemMeta[],
+  custom: ProblemMeta[] = [],
 ): ProgressStats {
   const solvedIds = new Set<string>();
   const attemptedIds = new Set<string>();
@@ -89,9 +98,13 @@ export function computeProgressStats(
     .map(([language, count]) => ({ language, count }))
     .sort((a, b) => b.count - a.count);
 
+  const countIn = (list: ProblemMeta[], ids: Set<string>) =>
+    list.filter((p) => ids.has(p.id)).length;
+
   return {
-    solvedCount: solvedIds.size,
-    attemptedCount: attemptedIds.size,
+    solvedCount: countIn(catalog, solvedIds),
+    attemptedCount: countIn(catalog, attemptedIds),
+    own: { solved: countIn(custom, solvedIds), total: custom.length },
     totalSessions: sessions.length,
     totalTimeMs,
     byDifficulty,

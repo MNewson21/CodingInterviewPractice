@@ -1,18 +1,18 @@
-import { Link } from 'react-router-dom';
 import type { Problem } from '../../types/problem';
 import { useProblemsStore } from '../../stores/useProblemsStore';
+import { useProblemProgress } from '../sessions/useProblemProgress';
 import { downloadProblem } from './problemFile';
+import { ProblemRow } from './ProblemRow';
 import { useCustomProblems } from './useCustomProblems';
 import { deleteUserProblem } from './userProblems.api';
 
-const difficultyColor: Record<string, string> = {
-  easy: 'text-green-400',
-  medium: 'text-yellow-400',
-  hard: 'text-red-400',
-};
-
+/**
+ * The user's own problems, marked solved or unfinished like the built-in catalog, with
+ * controls to edit, export and delete each one.
+ */
 export function MyProblems({ onEdit }: { onEdit?: (p: Problem) => void }) {
   const { custom, loaded, error } = useCustomProblems();
+  const { solvedIds, unfinished } = useProblemProgress();
   const removeCustom = useProblemsStore((s) => s.removeCustom);
 
   async function handleDelete(id: string) {
@@ -34,39 +34,39 @@ export function MyProblems({ onEdit }: { onEdit?: (p: Problem) => void }) {
   return (
     <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
       {custom.map((p) => (
-        <li key={p.id} className="flex items-center justify-between px-4 py-2 text-sm">
-          <Link to={`/session/${p.id}`} className="font-medium hover:underline">
-            {p.title}
-          </Link>
-          <div className="flex items-center gap-3">
-            <span className={`text-xs uppercase ${difficultyColor[p.difficulty] ?? 'text-zinc-400'}`}>
-              {p.difficulty}
-            </span>
-            {onEdit && (
+        <ProblemRow
+          key={p.id}
+          problem={p}
+          solved={solvedIds.has(p.id)}
+          resumeSessionId={unfinished.get(p.id)}
+          actions={
+            <>
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(p)}
+                  className="text-xs text-emerald-400 hover:underline"
+                >
+                  Edit
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onEdit(p)}
-                className="text-xs text-emerald-400 hover:underline"
+                onClick={() => downloadProblem(p)}
+                className="text-xs text-blue-400 hover:underline"
               >
-                Edit
+                Export
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => downloadProblem(p)}
-              className="text-xs text-blue-400 hover:underline"
-            >
-              Export
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDelete(p.id)}
-              className="text-xs text-zinc-500 hover:text-red-400"
-            >
-              Delete
-            </button>
-          </div>
-        </li>
+              <button
+                type="button"
+                onClick={() => handleDelete(p.id)}
+                className="text-xs text-zinc-500 hover:text-red-400"
+              >
+                Delete
+              </button>
+            </>
+          }
+        />
       ))}
     </ul>
   );

@@ -6,14 +6,11 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useAuth } from '../lib/auth';
 import { listSessionSummaries } from '../features/sessions/sessions.api';
 import { problems } from '../features/problems/problems.data';
+import { useCustomProblems } from '../features/problems/useCustomProblems';
 import { LANGUAGE_LABELS } from '../lib/languages';
 import type { SessionSummary } from '../types/session';
 import type { Difficulty } from '../types/problem';
-import {
-  computeProgressStats,
-  formatDuration,
-  type DifficultyProgress,
-} from '../features/progress/progressStats';
+import { computeProgressStats, formatDuration } from '../features/progress/progressStats';
 import { ReviewQueue } from '../features/progress/ReviewQueue';
 
 const difficultyBar: Record<Difficulty, string> = {
@@ -32,20 +29,30 @@ function StatCard({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** A solved/total bar for a single difficulty. */
-function DifficultyRow({ row }: { row: DifficultyProgress }) {
-  const pct = row.total === 0 ? 0 : Math.round((row.solved / row.total) * 100);
+/** A labelled solved/total bar: one difficulty, or the user's own problems. */
+function SolvedBar({
+  label,
+  solved,
+  total,
+  color,
+}: {
+  label: string;
+  solved: number;
+  total: number;
+  color: string;
+}) {
+  const pct = total === 0 ? 0 : Math.round((solved / total) * 100);
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-sm">
-        <span className="capitalize text-zinc-300">{row.difficulty}</span>
+        <span className="inline-block text-zinc-300 first-letter:uppercase">{label}</span>
         <span className="text-zinc-500">
-          {row.solved} / {row.total}
+          {solved} / {total}
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
         <div
-          className={`h-full rounded-full ${difficultyBar[row.difficulty]} transition-all`}
+          className={`h-full rounded-full ${color} transition-all`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -103,9 +110,14 @@ export function ProgressPage() {
   const sessions = current?.sessions ?? null;
   const error = current?.error ?? null;
 
+  // Custom problems count too. Waiting for them (or for their load to fail, which leaves
+  // the built-in ones) keeps the review queue from claiming there is nothing to redo and
+  // then changing its mind when they arrive.
+  const { custom, loaded: customLoaded } = useCustomProblems();
+  const reviewable = useMemo(() => [...problems, ...custom], [custom]);
   const stats = useMemo(
-    () => (sessions ? computeProgressStats(sessions, problems) : null),
-    [sessions],
+    () => (sessions && customLoaded ? computeProgressStats(sessions, problems, custom) : null),
+    [sessions, customLoaded, custom],
   );
 
   return (
@@ -178,15 +190,31 @@ export function ProgressPage() {
                 `stats` is derived from it - but TypeScript cannot see that through the
                 memo, and the fallback is unreachable rather than meaningful.
               */}
-              <ReviewQueue sessions={sessions ?? []} catalog={problems} />
+              <ReviewQueue sessions={sessions ?? []} catalog={reviewable} />
 
               <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
                 <h2 className="mb-4 text-sm font-semibold text-zinc-300">By difficulty</h2>
                 <div className="space-y-4">
                   {stats.byDifficulty.map((row) => (
-                    <DifficultyRow key={row.difficulty} row={row} />
+                    <SolvedBar
+                      key={row.difficulty}
+                      label={row.difficulty}
+                      solved={row.solved}
+                      total={row.total}
+                      color={difficultyBar[row.difficulty]}
+                    />
                   ))}
                 </div>
+                {stats.own.total > 0 && (
+                  <div className="mt-4 border-t border-zinc-800 pt-4">
+                    <SolvedBar
+                      label="Your own problems"
+                      solved={stats.own.solved}
+                      total={stats.own.total}
+                      color="bg-blue-500"
+                    />
+                  </div>
+                )}
               </section>
 
               {stats.byLanguage.length > 0 && (
