@@ -97,6 +97,28 @@ describe('computeProgressStats', () => {
     expect(stats.solvedCount).toBe(1);
   });
 
+  it('counts custom problems apart, so solved never exceeds the catalog', () => {
+    const own = [problem('own-1', 'easy'), problem('own-2', 'hard')];
+    const stats = computeProgressStats(
+      [...CATALOG, own[0]!].map((p) => session({ problemId: p.id, status: 'solved' })),
+      CATALOG,
+      own,
+    );
+    expect(stats.solvedCount).toBe(CATALOG.length);
+    expect(stats.attemptedCount).toBe(CATALOG.length);
+    expect(stats.own).toEqual({ solved: 1, total: 2 });
+    // Difficulty bars are a breakdown of the catalog, so the custom easy is not in them.
+    expect(stats.byDifficulty[0]).toEqual({ difficulty: 'easy', solved: 2, total: 2 });
+  });
+
+  it('keeps the practice time of a deleted problem without counting it as solved', () => {
+    const stats = computeProgressStats([session({ problemId: 'deleted', durationMs: 5000 })], CATALOG);
+    expect(stats.solvedCount).toBe(0);
+    expect(stats.own).toEqual({ solved: 0, total: 0 });
+    expect(stats.totalSessions).toBe(1);
+    expect(stats.totalTimeMs).toBe(5000);
+  });
+
   it('tallies solved-by-difficulty against catalog totals', () => {
     const stats = computeProgressStats(
       [

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Problem } from '../types/problem';
 import { problems } from '../features/problems/problems.data';
@@ -11,23 +11,17 @@ import { ProblemList } from '../features/problems/ProblemList';
 import { DeleteAccount } from '../features/auth/DeleteAccount';
 import { LandingHero } from '../features/landing/LandingHero';
 import { ThemeSwitcher } from '../features/editor/ThemeSwitcher';
-import { useProblemsStore } from '../stores/useProblemsStore';
 import { SiteFooter } from '../components/SiteFooter';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 export function HomePage() {
   usePageTitle();
   const { user, loading } = useAuth();
-  const loadCustom = useProblemsStore((s) => s.load);
   // null = show the import dropzone; otherwise the form is open in create or edit mode.
   const [form, setForm] = useState<{ kind: 'create' } | { kind: 'edit'; problem: Problem } | null>(null);
   // The landing hero's CTA scrolls the (logged-out) visitor down to the problem list.
   const listRef = useRef<HTMLDivElement>(null);
   const scrollToList = () => listRef.current?.scrollIntoView({ behavior: 'smooth' });
-
-  useEffect(() => {
-    if (user) loadCustom();
-  }, [user, loadCustom]);
 
   return (
     <div className="min-h-full bg-zinc-950 text-zinc-100">

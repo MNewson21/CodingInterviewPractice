@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listSessionSummaries, deleteSession, setSessionPublic } from './sessions.api';
 import { problems } from '../problems/problems.data';
-import { useProblemsStore } from '../../stores/useProblemsStore';
+import { useCustomProblems } from '../problems/useCustomProblems';
 import type { SessionSummary } from '../../types/session';
 
 const statusColor: Record<string, string> = {
@@ -17,7 +17,7 @@ export function SessionHistory() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const custom = useProblemsStore((s) => s.custom);
+  const { custom } = useCustomProblems();
 
   useEffect(() => {
     listSessionSummaries()

@@ -57,7 +57,7 @@ export function ProblemList({ problems }: { problems: ProblemMeta[] }) {
     [problems, solvedIds],
   );
   // Counted over the catalog rather than taken from `unfinished.size`, which also holds
-  // attempts at custom problems this list does not show.
+  // attempts at custom problems; those are marked in their own list.
   const unfinishedCount = useMemo(
     () => problems.filter((p) => unfinished.has(p.id)).length,
     [problems, unfinished],

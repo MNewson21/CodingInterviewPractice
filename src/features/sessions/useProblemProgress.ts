@@ -9,8 +9,9 @@ const NO_PROGRESS: ProblemProgress = { solvedIds: new Set(), unfinished: new Map
 /**
  * Returns which problems the signed-in user has solved, and which they attempted but
  * never solved (with the session to resume). Guests get empty collections. The single
- * source of per-problem state for the problem list and the tracks pages. A failed fetch
- * just yields no markers - they are a non-critical enhancement.
+ * source of per-problem state for the problem list, the user's own problems and the
+ * tracks pages. A failed fetch just yields no markers - they are a non-critical
+ * enhancement.
  *
  * Uses {@link listSessionSummaries} so drawing markers never downloads keystroke logs.
  */

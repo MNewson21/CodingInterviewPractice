@@ -117,6 +117,7 @@ into a picture of how practice is going:
   you miss a full day.
 - **By difficulty** - solved out of available for easy, medium and hard separately, so a
   pile of easy wins doesn't hide the fact you've not touched the hard ones.
+  Your own problems get a separate bar and aren't counted in the built-in totals.
 - **Worth another go** - a short worklist of what to attempt next, explained below.
 - **Language mix** - which languages you actually reach for across sessions.
 
@@ -160,6 +161,10 @@ Want to practise something that isn't in the built-in set? You can add your own.
 - **Edit in place** - tweak any custom problem after creating it in case you want to add more test cases or misspelt something in the problem description for example.
 - **Export** - download any problem as a `.json` file to back it up or share it with
   someone else to challenge them.
+
+Your own problems behave like the built-in ones everywhere else too. The list shows the
+same green tick and amber dot, with a **Resume** button on anything unfinished, and they
+join the [Worth another go](#worth-another-go) list when it's time to redo them.
 
 Custom problems support the same hidden test harness as the built-in ones, so authoring
 one feels just like the real thing and it gives you options to change the format of the required output.

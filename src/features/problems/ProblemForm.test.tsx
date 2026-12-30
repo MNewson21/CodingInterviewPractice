@@ -68,7 +68,7 @@ beforeEach(() => {
   mockUpdate.mockReset();
   mockSave.mockImplementation(async (data: ProblemData) => ({ id: 'saved-1', ...data }));
   mockUpdate.mockImplementation(async (id: string, data: ProblemData) => ({ id, ...data }));
-  useProblemsStore.setState({ custom: [], loaded: false, loading: false, error: null });
+  useProblemsStore.setState({ ownerId: undefined, custom: [], loaded: false, loading: false, error: null });
 });
 
 afterEach(cleanup);
