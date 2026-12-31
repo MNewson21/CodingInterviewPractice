@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { signIn, signUp, signInWithGoogle, signInWithGitHub } from '../../lib/auth';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import { rememberReturn, returnPath } from './returnTo';
 
 export function AuthPage() {
   usePageTitle('Sign in');
   const navigate = useNavigate();
+  const from = returnPath(useLocation());
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,6 +22,7 @@ export function AuthPage() {
     try {
       // Redirects to Google; on success the browser returns and useAuth() picks
       // up the session. No navigate() here — the redirect handles it.
+      rememberReturn(from);
       await signInWithGoogle();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -34,6 +37,7 @@ export function AuthPage() {
     try {
       // Redirects to GitHub; on success the browser returns and useAuth() picks
       // up the session. No navigate() here - the redirect handles it.
+      rememberReturn(from);
       await signInWithGitHub();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -53,7 +57,9 @@ export function AuthPage() {
         setMode('signin');
       } else {
         await signIn(email, password);
-        navigate('/');
+        // Drops anything left by a Google or GitHub attempt that was given up on.
+        rememberReturn('/');
+        navigate(from, { replace: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -65,7 +71,7 @@ export function AuthPage() {
   return (
     <div className="flex min-h-full items-center justify-center bg-zinc-950 px-4 text-zinc-100">
       <div className="w-full max-w-sm">
-        <Link to="/" className="text-sm text-zinc-400 hover:text-zinc-100 hover:underline">
+        <Link to={from} className="text-sm text-zinc-400 hover:text-zinc-100 hover:underline">
           Back
         </Link>
         <h1 className="mt-4 text-xl font-bold">
@@ -76,6 +82,8 @@ export function AuthPage() {
           <input
             type="email"
             required
+            aria-label="Email"
+            autoComplete="email"
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -85,14 +93,16 @@ export function AuthPage() {
             type="password"
             required
             minLength={6}
+            aria-label={mode === 'signin' ? 'Password' : 'Password, at least 6 characters'}
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
             placeholder="Password (min 6 chars)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm"
           />
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          {notice && <p className="text-xs text-emerald-400">{notice}</p>}
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+          {notice && <p role="status" className="text-xs text-emerald-400">{notice}</p>}
 
           <button
             type="submit"

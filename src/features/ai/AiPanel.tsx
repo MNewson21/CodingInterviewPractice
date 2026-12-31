@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { SignInLink } from '../auth/SignInLink';
 import { HintPanel } from './HintPanel';
 import { ReviewPanel } from './ReviewPanel';
 import type { ProblemMeta } from '../../types/problem';
@@ -14,10 +14,7 @@ export function AiPanel({ problem }: { problem: ProblemMeta }) {
       <div className="border-t border-zinc-800 p-5 text-sm text-zinc-400">
         <p className="font-medium text-zinc-300">AI interview review</p>
         <p className="mt-1">
-          <Link to="/auth" className="text-blue-400 hover:underline">
-            Sign in
-          </Link>{' '}
-          to get AI hints and a review of your solution.
+          <SignInLink /> to get AI hints and a review of your solution.
         </p>
       </div>
     );

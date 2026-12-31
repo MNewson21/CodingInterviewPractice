@@ -11,6 +11,7 @@ import { RunPanel } from '../features/execution/RunPanel';
 import type { TestResult } from '../features/execution/testRunner';
 import { ComplexityBadge } from '../features/analysis/ComplexityBadge';
 import { AiPanel } from '../features/ai/AiPanel';
+import { SignInLink } from '../features/auth/SignInLink';
 import {
   AuthRequiredError,
   getSession,
@@ -461,9 +462,7 @@ export function SessionPage() {
               {saving ? 'Saving…' : 'Save'}
             </button>
           ) : (
-            <Link to="/auth" className="text-xs text-blue-400 hover:underline">
-              Sign in to save
-            </Link>
+            <SignInLink className="text-xs text-blue-400 hover:underline">Sign in to save</SignInLink>
           )}
           {saveMsg && <span className="text-xs text-zinc-400">{saveMsg}</span>}
         </div>
@@ -472,10 +471,7 @@ export function SessionPage() {
       {!user && (
         <div className="border-b border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-xs text-zinc-400">
           Guest mode - solve and run freely.{' '}
-          <Link to="/auth" className="text-blue-400 hover:underline">
-            Sign in
-          </Link>{' '}
-          to save your history.
+          <SignInLink /> to save your history.
         </div>
       )}
 

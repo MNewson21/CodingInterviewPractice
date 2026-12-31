@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RouteFallback } from './components/RouteFallback';
 import { CanonicalUrl } from './components/CanonicalUrl';
+import { ReturnAfterSignIn } from './features/auth/ReturnAfterSignIn';
 import { HomePage } from './routes/HomePage';
 import { NotFoundPage } from './routes/NotFoundPage';
 import { AuthProvider } from './lib/auth';
@@ -62,6 +63,7 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <CanonicalUrl />
+          <ReturnAfterSignIn />
           {/*
             One Suspense boundary around the whole switch rather than one per route:
             only a single route is ever mounted, so the extra boundaries would add
