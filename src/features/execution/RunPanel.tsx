@@ -76,6 +76,10 @@ export function RunPanel({
       setError('Write some code before running the tests.');
       return;
     }
+    // A run takes seconds, long enough to open another problem or switch language. Both
+    // reset the store, and verdicts on the old code must not show up against the new.
+    const { runId } = useExecutionStore.getState();
+    const stale = () => useExecutionStore.getState().runId !== runId;
     setRunning(true);
     setError(null);
     try {
@@ -86,12 +90,13 @@ export function RunPanel({
         harness: problem.harness,
         judge: problem.judge,
       });
+      if (stale()) return;
       setResults(res);
       onResults?.(res);
     } catch (err) {
-      setError(describeRunError(err));
+      if (!stale()) setError(describeRunError(err));
     } finally {
-      setRunning(false);
+      if (!stale()) setRunning(false);
     }
   }
 

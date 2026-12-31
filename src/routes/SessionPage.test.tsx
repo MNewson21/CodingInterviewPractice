@@ -206,6 +206,25 @@ describe('SessionPage', () => {
     expect(useSessionStore.getState().currentSessionId).toBeNull();
   });
 
+  it('ignores the results of a run that was still going when another problem opened', async () => {
+    let finishRun!: (r: TestResult[]) => void;
+    mockRunTests.mockReturnValueOnce(new Promise((r) => (finishRun = r)));
+    authUser = { id: 'user-1' } as User;
+    renderAt('two-sum');
+    await clickRun();
+
+    cleanup();
+    renderAt('valid-parentheses');
+    await screen.findByRole('button', { name: 'Run tests' });
+    await waitFor(() => expect(useEditorStore.getState().code).not.toBe(''));
+    await act(async () => finishRun([result('pass')]));
+
+    // Otherwise the new problem shows "1/1 passed" and saves as solved, unattempted.
+    expect(useExecutionStore.getState().results).toBeNull();
+    expect(useExecutionStore.getState().running).toBe(false);
+    expect(mockSaveSession).not.toHaveBeenCalled();
+  });
+
   it('starts the recording and results again when the language changes', async () => {
     mockRunTests.mockResolvedValue([result('pass')]);
     renderAt('two-sum');
