@@ -65,6 +65,11 @@ export function SessionPage() {
   const setSaveMsg = (text: string | null) =>
     setSaveMsgState(text === null ? null : { key: workspaceKey, text });
 
+  // The workspace on screen, or null while one is still loading. The stores are module
+  // singletons, so after an await the only way to tell that they still hold the attempt a
+  // save was started for is to compare this with what it was at the start.
+  const workspaceRef = useRef<object | null>(null);
+
   // Resizable split layout. Active on desktop only; mobile keeps the stacked layout.
   const splitRef = useRef<HTMLDivElement>(null);
   const rightPaneRef = useRef<HTMLDivElement>(null);
@@ -137,6 +142,7 @@ export function SessionPage() {
       resetAi();
       setCurrentSessionId(null);
       startRecording();
+      workspaceRef.current = {};
     };
 
     if (resumeId) {
@@ -166,6 +172,7 @@ export function SessionPage() {
           setCurrentSessionId(s.id);
           setSaveMsg('Resumed - edit and Save to update.');
           resumeRecording(s.keystrokes);
+          workspaceRef.current = {};
         })
         .catch((err) => {
           if (cancelled) return;
@@ -175,16 +182,23 @@ export function SessionPage() {
         });
       return () => {
         cancelled = true;
+        workspaceRef.current = null;
       };
     }
 
     startFresh();
+    return () => {
+      workspaceRef.current = null;
+    };
     // language switches are handled in LanguageSelect, so only depend on the problem id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem?.id, resumeId]);
 
   async function handleSave(auto = false) {
-    if (!problem) return;
+    const workspace = workspaceRef.current;
+    // While a resumed attempt loads, the stores still hold the previous page's code and
+    // session id, and saving would write one over the other.
+    if (!problem || !workspace) return;
     if (!user) {
       setSaveMsg('Sign in to save your progress - your code stays in the editor.');
       return;
@@ -219,6 +233,7 @@ export function SessionPage() {
 
     try {
       const saved = await persist(oversized ? [] : events);
+      if (workspaceRef.current !== workspace) return;
       setCurrentSessionId(saved.id);
       setSaveMsg(
         oversized
@@ -239,6 +254,7 @@ export function SessionPage() {
         // Retry once without it so the user's code is never lost to a replay-log problem.
         try {
           const saved = await persist([]);
+          if (workspaceRef.current !== workspace) return;
           setCurrentSessionId(saved.id);
           setSaveMsg('Saved your code, but keystroke replay could not be saved this time.');
         } catch (err2) {

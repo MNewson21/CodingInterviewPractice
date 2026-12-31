@@ -15,7 +15,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 
@@ -49,12 +49,13 @@ import { useTimerStore } from '../stores/useTimerStore';
 import { useKeystrokeStore } from '../stores/useKeystrokeStore';
 import { runTests } from '../features/execution/testRunner';
 import type { TestResult } from '../features/execution/testRunner';
-import { getSession, saveSession } from '../features/sessions/sessions.api';
+import { getSession, saveSession, updateSession } from '../features/sessions/sessions.api';
 import type { SessionRecord } from '../types/session';
 
 const mockList = vi.mocked(listUserProblems);
 const mockRunTests = vi.mocked(runTests);
 const mockSaveSession = vi.mocked(saveSession);
+const mockUpdateSession = vi.mocked(updateSession);
 const mockGetSession = vi.mocked(getSession);
 
 function result(verdict: TestResult['verdict']): TestResult {
@@ -184,6 +185,36 @@ describe('SessionPage', () => {
     await clickRun();
 
     await waitFor(() => expect(screen.getByText('1/1 passed')).toBeTruthy());
+    expect(mockSaveSession).not.toHaveBeenCalled();
+  });
+
+  // The stores outlive the route, so a save has to check it is still on the page it was
+  // started from before it writes its result into them.
+  it('does not attach a slow save to the problem opened after it', async () => {
+    let finishSave!: (s: SessionRecord) => void;
+    mockSaveSession.mockReturnValueOnce(new Promise((r) => (finishSave = r)));
+    await runWithVerdicts('pass');
+    await waitFor(() => expect(mockSaveSession).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    renderAt('valid-parentheses');
+    await screen.findByRole('button', { name: 'Run tests' });
+    await waitFor(() => expect(useEditorStore.getState().code).not.toBe(''));
+    await act(async () => finishSave({ id: 'two-sum-row' } as SessionRecord));
+
+    // With the id left behind, saving this problem would overwrite the Two Sum attempt.
+    expect(useSessionStore.getState().currentSessionId).toBeNull();
+  });
+
+  it('ignores Save until the resumed attempt has loaded', async () => {
+    authUser = { id: 'user-1' } as User;
+    seedPreviousWorkspace();
+    mockGetSession.mockReturnValueOnce(new Promise(() => {}));
+    renderAt('two-sum', 'sess-7');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await act(async () => {});
+    expect(mockUpdateSession).not.toHaveBeenCalled();
     expect(mockSaveSession).not.toHaveBeenCalled();
   });
 
