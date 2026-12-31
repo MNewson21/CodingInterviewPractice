@@ -91,6 +91,21 @@ or changed approach compare to rather than just whether you passed and solved th
 
 ## 6. Saved sessions
 
+### Unsaved work
+
+Your code is kept in your browser as you type, signed in or not. If you refresh, close the
+tab or go and do something else, opening the problem again picks up where you left off, with
+your language and elapsed time. If you started as a guest, signing in brings the code with
+you, ready to save.
+
+- **Start over** in the bar at the top throws it away and gives you the starter code. If you
+  were editing a saved session, it says **Go back to the saved version** instead.
+- Each language keeps its own code, so you can switch and come back.
+- It stays in that one browser until you save it, and is cleared after 30 days. To carry on
+  from another device, **Save** it.
+
+### Your sessions
+
 When you're signed in, each attempt can be saved as a **session**. From the home page you
 can:
 

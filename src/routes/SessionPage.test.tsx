@@ -112,6 +112,7 @@ function seedPreviousWorkspace() {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   // The page reads matchMedia to decide between the stacked and split layouts.
   window.matchMedia = vi.fn().mockReturnValue({
     matches: true,
@@ -121,7 +122,7 @@ beforeEach(() => {
   useProblemsStore.setState({ ownerId: undefined, custom: [], loaded: false, loading: false, error: null });
   // Zustand stores are module singletons, so verdicts and save state leak between tests.
   useExecutionStore.getState().reset();
-  useSessionStore.setState({ saving: false, currentSessionId: null });
+  useSessionStore.setState({ saving: false, currentSessionId: null, restoredFrom: null });
   useEditorStore.setState({ code: '', language: 'python' });
   useTimerStore.getState().reset();
   useKeystrokeStore.getState().reset();
@@ -133,6 +134,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('SessionPage', () => {
@@ -241,6 +243,192 @@ describe('SessionPage', () => {
     // Kept keystrokes would be replayed over a starter they were not typed into.
     expect(useKeystrokeStore.getState().events).toEqual([]);
     expect(useKeystrokeStore.getState().recording).toBe(true);
+  });
+
+  /**
+   * Leaving is an unmount here, which is also how the page goes on a real navigation. A
+   * refresh ends in the same stored draft through pagehide or the typing pause.
+   */
+  describe('unsaved work', () => {
+    const editor = () => useEditorStore.getState();
+    const type = (code: string) => act(() => editor().setCode(code));
+    const pickLanguage = (language: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: language } });
+
+    /** Open a problem and wait until its code is on screen. */
+    async function open(problemId = 'two-sum', resumeId?: string) {
+      editor().setCode('');
+      renderAt(problemId, resumeId);
+      await waitFor(() => expect(editor().code).not.toBe(''));
+    }
+
+    const savedAttempt = (code: string) =>
+      ({ id: 'sess-7', language: 'python', code, durationMs: 42_000, keystrokes: [] }) as unknown as SessionRecord;
+
+    it('is there when the problem is opened again', async () => {
+      await open();
+      expect(screen.queryByText(/Picked up your unsaved work/)).toBeNull();
+      type('half an idea');
+      act(() => useTimerStore.getState().setElapsedMs(90_000));
+      cleanup();
+      useTimerStore.getState().reset();
+
+      await open();
+      expect(editor().code).toBe('half an idea');
+      expect(useTimerStore.getState().elapsedMs).toBe(90_000);
+      expect(screen.getByText(/Picked up your unsaved work from just now/)).toBeTruthy();
+    });
+
+    it('is written down while typing, without waiting for the page to close', async () => {
+      await open();
+      vi.useFakeTimers();
+      type('half an idea');
+      expect(localStorage.length).toBe(0);
+      vi.advanceTimersByTime(1000);
+      vi.useRealTimers();
+      expect(localStorage.length).toBe(1);
+    });
+
+    it('is not mixed up with another problem', async () => {
+      await open();
+      type('half an idea');
+      cleanup();
+      await open('valid-parentheses');
+      expect(editor().code).not.toBe('half an idea');
+    });
+
+    it('follows a guest who signs in, and can then be saved', async () => {
+      await open();
+      type('written as a guest');
+      cleanup();
+
+      authUser = { id: 'user-1' } as User;
+      await open();
+      expect(editor().code).toBe('written as a guest');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saved');
+      expect(mockSaveSession.mock.calls[0][0]).toMatchObject({ code: 'written as a guest' });
+
+      // Saved, so nothing is left behind for the next person on this browser.
+      cleanup();
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("is not shown to the next user of the browser", async () => {
+      authUser = { id: 'user-1' } as User;
+      await open();
+      type('private');
+      cleanup();
+      for (const next of [{ id: 'user-2' } as User, null]) {
+        authUser = next;
+        await open();
+        expect(editor().code).not.toBe('private');
+        cleanup();
+      }
+    });
+
+    it('can be thrown away for a clean start', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await open();
+      const starter = editor().code;
+      type('a dead end');
+      cleanup();
+
+      await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+      await waitFor(() => expect(editor().code).toBe(starter));
+      expect(screen.queryByText(/Picked up your unsaved work/)).toBeNull();
+      cleanup();
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('comes back when switching to another language and back', async () => {
+      await open();
+      type('in python');
+      pickLanguage('java');
+      expect(editor().code).not.toBe('in python');
+      type('in java');
+      pickLanguage('python');
+      expect(editor().code).toBe('in python');
+      pickLanguage('java');
+      expect(editor().code).toBe('in java');
+
+      // Reopens in the language that was on screen, not the one typed in last.
+      pickLanguage('python');
+      cleanup();
+      await open();
+      expect(editor().code).toBe('in python');
+    });
+
+    it('returns to the saved code, not the starter, when a resumed attempt switches back', async () => {
+      authUser = { id: 'user-1' } as User;
+      mockGetSession.mockResolvedValue(savedAttempt('saved code'));
+      await open('two-sum', 'sess-7');
+      pickLanguage('java');
+      pickLanguage('python');
+      expect(editor().code).toBe('saved code');
+    });
+
+    it('goes on top of the saved attempt it was made to', async () => {
+      authUser = { id: 'user-1' } as User;
+      mockGetSession.mockResolvedValue(savedAttempt('saved code'));
+      await open('two-sum', 'sess-7');
+      type('saved code, improved');
+      cleanup();
+
+      await open('two-sum', 'sess-7');
+      expect(editor().code).toBe('saved code, improved');
+      expect(useSessionStore.getState().currentSessionId).toBe('sess-7');
+
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Go back to the saved version' }));
+      await waitFor(() => expect(editor().code).toBe('saved code'));
+    });
+
+    // Two devices: edits left unsaved on this one, the attempt then saved from another.
+    it('does not overwrite an attempt that was saved elsewhere in the meantime', async () => {
+      authUser = { id: 'user-1' } as User;
+      mockGetSession.mockResolvedValue(savedAttempt('saved code'));
+      await open('two-sum', 'sess-7');
+      type('left on the laptop');
+      cleanup();
+
+      mockGetSession.mockResolvedValue(savedAttempt('finished on the desktop'));
+      await open('two-sum', 'sess-7');
+      expect(editor().code).toBe('left on the laptop');
+      expect(screen.getByText(/updated elsewhere/)).toBeTruthy();
+      // Saving makes a new row, so both versions survive.
+      expect(useSessionStore.getState().currentSessionId).toBeNull();
+    });
+
+    it('survives the saved attempt being unreachable', async () => {
+      authUser = { id: 'user-1' } as User;
+      mockGetSession.mockResolvedValueOnce(savedAttempt('saved code'));
+      await open('two-sum', 'sess-7');
+      type('saved code, improved');
+      cleanup();
+
+      mockGetSession.mockRejectedValueOnce(new Error('offline'));
+      await open('two-sum', 'sess-7');
+      expect(editor().code).toBe('saved code, improved');
+      expect(useSessionStore.getState().currentSessionId).toBe('sess-7');
+    });
+
+    it('stays on the same attempt after its first save, and keeps later edits', async () => {
+      authUser = { id: 'user-1' } as User;
+      await open();
+      type('first version');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saved');
+      // The URL has changed to name the new row; that must not reload the page's code.
+      expect(mockGetSession).not.toHaveBeenCalled();
+      type('second version');
+      cleanup();
+
+      mockGetSession.mockResolvedValue({ ...savedAttempt('first version'), id: 'session-1' });
+      await open('two-sum', 'session-1');
+      expect(editor().code).toBe('second version');
+    });
   });
 
   it('ignores Save until the resumed attempt has loaded', async () => {

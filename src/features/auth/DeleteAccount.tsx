@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { deleteAccount } from '../../lib/auth';
+import { deleteAccount, useAuth } from '../../lib/auth';
+import { clearDraftsOf } from '../sessions/drafts';
 
 /**
  * "Danger zone" control letting a signed-in user permanently delete their account and
@@ -9,6 +10,7 @@ import { deleteAccount } from '../../lib/auth';
  * app returns to the signed-out landing view.
  */
 export function DeleteAccount({ email }: { email: string }) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -18,10 +20,13 @@ export function DeleteAccount({ email }: { email: string }) {
 
   async function handleDelete() {
     if (!armed) return;
+    // Read before the account goes, since deleting it signs the user out.
+    const userId = user?.id;
     setDeleting(true);
     setError(null);
     try {
       await deleteAccount();
+      if (userId) clearDraftsOf(userId);
       // Session is gone; reload to clear all in-memory state and show the landing page.
       window.location.assign('/');
     } catch (err) {
