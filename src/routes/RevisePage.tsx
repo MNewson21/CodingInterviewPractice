@@ -25,7 +25,7 @@ function PatternCard({ pattern }: { pattern: RevisionPattern }) {
           <ul className="mt-2 space-y-1.5">
             {pattern.whenToUse.map((signal) => (
               <li key={signal} className="flex gap-2 text-sm leading-snug text-zinc-300">
-                <span aria-hidden className="mt-0.5 text-emerald-500">›</span>
+                <span aria-hidden className="mt-0.5 text-emerald-400">›</span>
                 <span>{signal}</span>
               </li>
             ))}
@@ -52,7 +52,7 @@ function PatternCard({ pattern }: { pattern: RevisionPattern }) {
       {pattern.detailedCode && (
         <details className="group mt-3 rounded-lg border border-zinc-800 bg-zinc-950">
           <summary className="flex cursor-pointer select-none items-center gap-2 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-zinc-400 hover:text-zinc-200">
-            <span aria-hidden className="text-emerald-500 transition-transform group-open:rotate-90">›</span>
+            <span aria-hidden className="text-emerald-400 transition-transform group-open:rotate-90">›</span>
             Full implementation
           </summary>
           <div className="relative border-t border-zinc-800">

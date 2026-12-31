@@ -24,7 +24,10 @@ const ZINC_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as con
 
 // Perceptual spacing of each step between the text end (0) and the background end (1).
 // Mirrors the hand-tuned distribution of the existing preset ramps.
-const STEP_T = [0, 0.06, 0.12, 0.22, 0.34, 0.5, 0.62, 0.72, 0.82, 0.92, 1];
+// Steps 400-600 are the muted text, and have to stop short of the background to stay
+// readable; dark text on a light page fades sooner, so there they stop shorter still.
+const STEP_T_DARK = [0, 0.06, 0.12, 0.22, 0.34, 0.46, 0.5, 0.72, 0.82, 0.92, 1];
+const STEP_T_LIGHT = [0, 0.04, 0.08, 0.14, 0.24, 0.3, 0.34, 0.72, 0.82, 0.92, 1];
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -88,6 +91,11 @@ export function isDarkHex(hex: string): boolean {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
 }
 
+/** Whether a theme puts dark text on a light page: Day, or a light custom colour. */
+export function isLightTheme(themeId: string, customColor: string): boolean {
+  return themeId === CUSTOM_THEME_ID ? !isDarkHex(customColor) : themeId === 'vs';
+}
+
 /**
  * Build the 11-step `--color-zinc-*` ramp for a custom base colour. The picked colour
  * anchors the background end (950); the text end (50) is forced to a high-contrast
@@ -96,11 +104,13 @@ export function isDarkHex(hex: string): boolean {
  */
 export function buildZincRamp(hex: string): Record<string, string> {
   const { h, s, l } = hexToHsl(hex);
-  const textL = isDarkHex(hex) ? 0.96 : 0.12;
+  const dark = isDarkHex(hex);
+  const textL = dark ? 0.96 : 0.12;
+  const spacing = dark ? STEP_T_DARK : STEP_T_LIGHT;
   const textS = s * 0.35;
   const ramp: Record<string, string> = {};
   ZINC_STEPS.forEach((step, i) => {
-    const t = STEP_T[i];
+    const t = spacing[i];
     if (step === 950) {
       // Keep the background end exactly the colour the user picked.
       ramp[`--color-zinc-${step}`] = normalizeHex(hex);

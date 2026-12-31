@@ -8,7 +8,7 @@ import { HomePage } from './routes/HomePage';
 import { NotFoundPage } from './routes/NotFoundPage';
 import { AuthProvider } from './lib/auth';
 import { useThemeStore } from './stores/useThemeStore';
-import { CUSTOM_THEME_ID, buildZincRamp, ZINC_VAR_NAMES } from './features/editor/themes';
+import { CUSTOM_THEME_ID, buildZincRamp, isLightTheme, ZINC_VAR_NAMES } from './features/editor/themes';
 
 /*
  * Route-level code splitting.
@@ -56,6 +56,11 @@ export function App() {
       clearRamp();
       delete root.dataset.appTheme;
     }
+
+    // Accent colours are shared by every theme, so they need to know which way round the
+    // page is. The untinted palette ('editor' scope) is always dark.
+    if (scope === 'page' && isLightTheme(editorTheme, customColor)) root.dataset.appTone = 'light';
+    else delete root.dataset.appTone;
   }, [editorTheme, customColor, scope]);
 
   return (

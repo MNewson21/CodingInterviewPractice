@@ -94,7 +94,7 @@ export function ProblemRow({
             to={`/session/${problem.id}?session=${resumeSessionId}`}
             aria-label={`Resume ${problem.title}`}
             title="Reopen your last attempt"
-            className="relative z-10 rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-500 hover:bg-amber-500/25"
+            className="relative z-10 rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-400 hover:bg-amber-500/25"
           >
             Resume
           </Link>
