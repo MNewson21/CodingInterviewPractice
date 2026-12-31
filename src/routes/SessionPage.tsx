@@ -22,6 +22,7 @@ import {
 import type { KeystrokeEvent } from '../types/session';
 import { useAuth } from '../lib/auth';
 import { starterFor } from '../lib/languages';
+import type { Language } from '../types/problem';
 import { useEditorStore } from '../stores/useEditorStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { useExecutionStore } from '../stores/useExecutionStore';
@@ -190,9 +191,21 @@ export function SessionPage() {
     return () => {
       workspaceRef.current = null;
     };
-    // language switches are handled in LanguageSelect, so only depend on the problem id.
+    // handleLanguageChange deals with language switches, so only depend on the problem id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem?.id, resumeId]);
+
+  // Switching language swaps in that language's starter code, so everything measured
+  // against the old code goes with it. The keystrokes are offsets into that code, and
+  // replaying them over a different starter garbles the replay; the verdicts are what
+  // decides "solved" on save, and they are not about the code now on screen.
+  function handleLanguageChange(next: Language) {
+    if (!problem) return;
+    setLanguage(next);
+    setCode(starterFor(problem, next));
+    resetExecution();
+    startRecording();
+  }
 
   async function handleSave(auto = false) {
     const workspace = workspaceRef.current;
@@ -306,7 +319,7 @@ export function SessionPage() {
         <div className="flex shrink-0 items-center gap-4">
           <ThemeSwitcher />
           <Timer />
-          <LanguageSelect problem={problem} />
+          <LanguageSelect onChange={handleLanguageChange} />
           <button
             type="button"
             onClick={() => downloadProblem(problem)}

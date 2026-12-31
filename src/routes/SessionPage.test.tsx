@@ -206,6 +206,24 @@ describe('SessionPage', () => {
     expect(useSessionStore.getState().currentSessionId).toBeNull();
   });
 
+  it('starts the recording and results again when the language changes', async () => {
+    mockRunTests.mockResolvedValue([result('pass')]);
+    renderAt('two-sum');
+    await clickRun();
+    await waitFor(() => expect(useExecutionStore.getState().results).toHaveLength(1));
+    useKeystrokeStore.setState({
+      events: [{ t: 1, range: { startLine: 1, startCol: 1, endLine: 1, endCol: 1 }, text: 'x', rangeLength: 0 }],
+    });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'java' } });
+    expect(useEditorStore.getState().language).toBe('java');
+    // Kept verdicts would let the untouched Java starter be saved as solved.
+    expect(useExecutionStore.getState().results).toBeNull();
+    // Kept keystrokes would be replayed over a starter they were not typed into.
+    expect(useKeystrokeStore.getState().events).toEqual([]);
+    expect(useKeystrokeStore.getState().recording).toBe(true);
+  });
+
   it('ignores Save until the resumed attempt has loaded', async () => {
     authUser = { id: 'user-1' } as User;
     seedPreviousWorkspace();
