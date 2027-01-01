@@ -27,6 +27,9 @@ body,
  * `data-app-theme` is present on <html> we simply override that scale and the
  * entire UI re-tints - no per-component changes. The light theme inverts the
  * ramp (950 = lightest) so the dark-built classes flip to a light palette.
+ *
+ * Steps 400 to 600 are the muted text. They sit close together because all three have to
+ * stay readable (4.5:1, WCAG AA) on the page background.
  */
 
 :root[data-app-theme="vs-dark"] {
@@ -34,9 +37,9 @@ body,
   --color-zinc-100: #e8e8e8;
   --color-zinc-200: #d4d4d4;
   --color-zinc-300: #bcbcc0;
-  --color-zinc-400: #9a9a9e;
-  --color-zinc-500: #6e6e72;
-  --color-zinc-600: #555558;
+  --color-zinc-400: #a3a3a8;
+  --color-zinc-500: #919196;
+  --color-zinc-600: #88888d;
   --color-zinc-700: #3e3e42;
   --color-zinc-800: #2d2d30;
   --color-zinc-900: #252526;
@@ -44,17 +47,46 @@ body,
 }
 
 :root[data-app-theme="vs"] {
-  color-scheme: light;
   --color-zinc-50: #111111;
   --color-zinc-100: #1f1f1f;
   --color-zinc-200: #333333;
   --color-zinc-300: #4a4a4a;
-  --color-zinc-400: #6a6a6a;
-  --color-zinc-500: #8a8a8a;
-  --color-zinc-600: #b0b0b0;
+  --color-zinc-400: #595959;
+  --color-zinc-500: #666666;
+  --color-zinc-600: #707070;
   --color-zinc-700: #d6d6d6;
   --color-zinc-800: #ececec;
   --color-zinc-900: #f7f7f7;
   --color-zinc-950: #ffffff;
 }
 
+/*
+ * Accent colours on a light page.
+ *
+ * The 300 and 400 steps are the app's coloured text, chosen to glow on near-black. On
+ * white they fall as low as 1.3:1, so a light page swaps them for each hue's 700 step,
+ * the lightest that clears 4.5:1 (WCAG AA) there and on the tinted rows and badges. Set
+ * for Day and for a light custom colour alike - see App.tsx. The solid 500 and 600 steps
+ * behind white text and in the progress bars are left alone.
+ */
+:root[data-app-tone="light"] {
+  color-scheme: light;
+  --color-red-300: #b91c1c;
+  --color-red-400: #b91c1c;
+  --color-rose-400: #be123c;
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+  --color-yellow-400: #854d0e;
+  --color-green-400: #15803d;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-cyan-400: #0e7490;
+  --color-blue-300: #1d4ed8;
+  --color-blue-400: #1d4ed8;
+  --color-purple-400: #7e22ce;
+  --color-fuchsia-400: #a21caf;
+  /* The 950 steps only ever tint a box behind that text. */
+  --color-red-950: #fecaca;
+  --color-amber-950: #fde68a;
+  --color-emerald-950: #a7f3d0;
+}

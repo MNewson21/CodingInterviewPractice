@@ -120,6 +120,12 @@ keeps the "due in 7 days" the page shows explainable.
 **Everything a user owns is isolated in the database.** Saved sessions and custom problems
 sit behind Postgres row level security, so a user can only ever reach their own rows, and
 the policy is enforced by the database rather than by application code remembering to filter.
+**Unsaved code is a draft, not a session.** Work in progress is kept in `localStorage`, so
+that guests lose nothing either and typing costs no requests. Drafts are filed by user, and
+signing in picks up a guest's but never another user's. One made to a saved session also
+remembers the version it started from: if that has been saved again from another device since,
+the draft opens as a new attempt rather than overwriting it.
+
 Custom problems are stored as a single jsonb blob of the problem definition, which means new
 optional fields need no migration.
 

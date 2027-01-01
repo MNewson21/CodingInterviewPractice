@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ThemeSwitcher } from '../features/editor/ThemeSwitcher';
 import { SiteFooter } from '../components/SiteFooter';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { SignInLink } from '../features/auth/SignInLink';
 import { useAuth } from '../lib/auth';
 import { useSolvedIds } from '../features/sessions/useSolvedIds';
 import { TRACKS, trackProblems, type Track } from '../features/tracks/tracks.data';
@@ -79,10 +80,7 @@ export function TracksPage() {
 
         {!user && (
           <p className="mt-6 rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-3 text-sm text-zinc-400">
-            <Link to="/auth" className="text-blue-400 hover:underline">
-              Sign in
-            </Link>{' '}
-            to track your progress through each set.
+            <SignInLink /> to track your progress through each set.
           </p>
         )}
 

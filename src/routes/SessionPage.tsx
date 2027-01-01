@@ -11,6 +11,7 @@ import { RunPanel } from '../features/execution/RunPanel';
 import type { TestResult } from '../features/execution/testRunner';
 import { ComplexityBadge } from '../features/analysis/ComplexityBadge';
 import { AiPanel } from '../features/ai/AiPanel';
+import { SignInLink } from '../features/auth/SignInLink';
 import {
   AuthRequiredError,
   getSession,
@@ -19,9 +20,19 @@ import {
   saveSession,
   updateSession,
 } from '../features/sessions/sessions.api';
+import { clearDrafts, latestDraft, readDraft, writeDraft, type Draft } from '../features/sessions/drafts';
+import {
+  agoText,
+  slotOf,
+  syncDraft,
+  untouchedCode,
+  useDraftAutosave,
+  type Workspace,
+} from '../features/sessions/workspace';
 import type { KeystrokeEvent } from '../types/session';
 import { useAuth } from '../lib/auth';
 import { starterFor } from '../lib/languages';
+import type { Language } from '../types/problem';
 import { useEditorStore } from '../stores/useEditorStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { useExecutionStore } from '../stores/useExecutionStore';
@@ -31,14 +42,26 @@ import { useAiStore } from '../stores/useAiStore';
 
 export function SessionPage() {
   const { problemId } = useParams();
-  const [searchParams] = useSearchParams();
-  const resumeId = searchParams.get('session');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlSessionId = searchParams.get('session');
+  // The URL follows the attempt on screen, so that a refresh comes back to it: its first
+  // save gives it an id, for one. That is not a request to load something else, so the page
+  // goes on treating the attempt as whatever it was opened as.
+  const [relabelled, setRelabelled] = useState<{
+    problemId: string;
+    sessionId: string | null;
+    openedAs: string | null;
+  } | null>(null);
+  const resumeId =
+    relabelled && relabelled.problemId === problemId && relabelled.sessionId === urlSessionId
+      ? relabelled.openedAs
+      : urlSessionId;
 
   // Needs the whole problem, run payload included - the editor seeds from its starter
   // code and the run panel needs its test cases - so this waits on a fetch.
   const { problem, resolving } = useProblem(problemId);
 
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const language = useEditorStore((s) => s.language);
   const code = useEditorStore((s) => s.code);
   const setCode = useEditorStore((s) => s.setCode);
@@ -51,6 +74,8 @@ export function SessionPage() {
   const setSaving = useSessionStore((s) => s.setSaving);
   const currentSessionId = useSessionStore((s) => s.currentSessionId);
   const setCurrentSessionId = useSessionStore((s) => s.setCurrentSessionId);
+  const restoredFrom = useSessionStore((s) => s.restoredFrom);
+  const setRestoredFrom = useSessionStore((s) => s.setRestoredFrom);
   const startRecording = useKeystrokeStore((s) => s.startRecording);
   const resumeRecording = useKeystrokeStore((s) => s.resumeRecording);
   const resetAi = useAiStore((s) => s.reset);
@@ -64,6 +89,14 @@ export function SessionPage() {
   const saveMsg = saveMsgState?.key === workspaceKey ? saveMsgState.text : null;
   const setSaveMsg = (text: string | null) =>
     setSaveMsgState(text === null ? null : { key: workspaceKey, text });
+
+  // The workspace on screen, or null while one is still loading. The stores are module
+  // singletons, so after an await the only way to tell that they still hold the attempt a
+  // save was started for is to compare this with what it was at the start.
+  const workspaceRef = useRef<Workspace | null>(null);
+  useDraftAutosave(workspaceRef);
+  // Bumped to open the same attempt again, once its draft has been discarded.
+  const [reopened, setReopened] = useState(0);
 
   // Resizable split layout. Active on desktop only; mobile keeps the stacked layout.
   const splitRef = useRef<HTMLDivElement>(null);
@@ -117,11 +150,22 @@ export function SessionPage() {
     window.addEventListener('pointerup', onUp);
   };
 
+  function relabel(sessionId: string | null) {
+    setRelabelled({ problemId: problemId!, sessionId, openedAs: resumeId });
+    setSearchParams(sessionId ? { session: sessionId } : {}, { replace: true });
+  }
+
   // Initialise the workspace whenever the resolved problem (or resume target) changes.
   // With ?session=<id> we reload that saved attempt to keep editing it; otherwise we
-  // start a fresh recording from the starter code.
+  // start a fresh recording from the starter code. Either way, unsaved work left behind
+  // last time is picked up in preference. Waits for the session lookup, because whose
+  // drafts to look for depends on it.
   useEffect(() => {
-    if (!problem) return;
+    if (!problem || authLoading) return;
+    const owner = user?.id ?? null;
+    const open = (saved: Workspace['saved']) => {
+      workspaceRef.current = { owner, problem, saved };
+    };
 
     // A clean attempt at this problem: starter code, a zeroed clock, and nothing carried
     // over from whichever workspace was open before. Every one of these matters, because
@@ -136,14 +180,61 @@ export function SessionPage() {
       resetExecution();
       resetAi();
       setCurrentSessionId(null);
+      setRestoredFrom(null);
       startRecording();
+      open(null);
+    };
+
+    // Carry on from a draft, as edits to `saved` or as an attempt not saved yet.
+    const restore = (draft: Draft, saved: Workspace['saved']) => {
+      setLanguage(draft.language);
+      setCode(draft.code);
+      resetTimer();
+      setElapsedMs(draft.elapsedMs);
+      resetExecution();
+      resetAi();
+      setCurrentSessionId(saved?.id ?? null);
+      setRestoredFrom(agoText(draft.savedAt));
+      resumeRecording(draft.keystrokes);
+      open(saved);
+    };
+
+    const unsavedSlot = { owner, problemId: problem.id, sessionId: null };
+    const openUnsaved = (draft = latestDraft(unsavedSlot)) => {
+      if (!draft) return startFresh();
+      restore(draft, null);
+      // Filed again under the current user. Work done as a guest belongs to whoever has
+      // just signed in to save it, and must not be left for the next person here.
+      clearDrafts(unsavedSlot, draft.language);
+      writeDraft(unsavedSlot, { ...draft, base: null }, starterFor(problem, draft.language));
+    };
+
+    const close = () => {
+      if (workspaceRef.current) syncDraft(workspaceRef.current);
+      workspaceRef.current = null;
     };
 
     if (resumeId) {
       let cancelled = false;
+      const slot = { owner, problemId: problem.id, sessionId: resumeId };
+      const draft = latestDraft(slot);
       getSession(resumeId)
         .then((s) => {
           if (cancelled) return;
+          if (draft && (!s || draft.base?.code !== (s.code ?? ''))) {
+            // The saved attempt was deleted, or saved again from somewhere else, since
+            // these edits were made. Writing them over it would undo that, and dropping
+            // them would lose work, so they become an attempt of their own.
+            openUnsaved(draft);
+            clearDrafts(slot);
+            relabel(null);
+            setSaveMsg(
+              s
+                ? 'This attempt was updated elsewhere, so your unsaved changes were opened as a new one.'
+                : 'That session no longer exists, so your unsaved changes were opened as a new attempt.',
+            );
+            return;
+          }
           if (!s) {
             // Deleted since the link was built: both the progress page's review queue
             // and the home page's session history link by id out of a list fetched
@@ -152,41 +243,85 @@ export function SessionPage() {
             // record no keystrokes - and currentSessionId would still point at the last
             // resumed session, so Save would overwrite THAT row with this problem's
             // code, quietly corrupting an unrelated saved attempt.
-            startFresh();
+            openUnsaved();
             setSaveMsg('That session no longer exists - starting a fresh attempt instead.');
             return;
           }
+          setSaveMsg('Resumed - edit and Save to update.');
+          const saved = { id: s.id, language: s.language, code: s.code ?? '', keystrokes: s.keystrokes };
+          if (draft) return restore(draft, saved);
           // Seed editor + timer from the saved attempt, then resume recording on top
           // of its keystrokes so the replay reconstructs old + new edits in order.
           setLanguage(s.language);
           setCode(s.code ?? '');
+          resetTimer();
           setElapsedMs(s.durationMs ?? 0);
           resetExecution();
           resetAi();
           setCurrentSessionId(s.id);
-          setSaveMsg('Resumed - edit and Save to update.');
+          setRestoredFrom(null);
           resumeRecording(s.keystrokes);
+          open(saved);
         })
         .catch((err) => {
           if (cancelled) return;
-          startFresh();
           const detail = err instanceof Error ? err.message : String(err);
+          if (draft?.base) {
+            // The draft holds everything needed to carry on without the server's copy.
+            restore(draft, { id: resumeId, ...draft.base, keystrokes: [] });
+            setSaveMsg(`Could not reach your saved session (${detail}) - showing your unsaved changes to it.`);
+            return;
+          }
+          openUnsaved();
           setSaveMsg(`Could not load that session (${detail}) - starting a fresh attempt instead.`);
         });
       return () => {
         cancelled = true;
+        close();
       };
     }
 
-    startFresh();
-    // language switches are handled in LanguageSelect, so only depend on the problem id.
+    openUnsaved();
+    return close;
+    // handleLanguageChange deals with language switches, so only depend on the problem id.
+    // Not on `user` either: a sign-in that expires must not reload what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [problem?.id, resumeId]);
+  }, [problem?.id, resumeId, authLoading, reopened]);
+
+  function handleDiscardDraft() {
+    if (!workspaceRef.current) return;
+    if (!window.confirm('Discard these unsaved changes? This cannot be undone.')) return;
+    clearDrafts(slotOf(workspaceRef.current));
+    // Closed by hand, or closing would write the draft straight back.
+    workspaceRef.current = null;
+    setReopened((n) => n + 1);
+  }
+
+  // Switching language swaps in the code last written in that language, or its starter, so
+  // everything measured against the old code goes with it. The keystrokes are offsets into
+  // that code, and replaying them over a different starter garbles the replay; the verdicts
+  // are what decides "solved" on save, and they are not about the code now on screen.
+  function handleLanguageChange(next: Language) {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    // The old language's code is kept as a draft, so switching back returns to it.
+    syncDraft(workspace);
+    const draft = readDraft(slotOf(workspace), next);
+    setLanguage(next);
+    setCode(draft?.code ?? untouchedCode(workspace, next));
+    resetExecution();
+    if (draft) resumeRecording(draft.keystrokes);
+    else if (workspace.saved?.language === next) resumeRecording(workspace.saved.keystrokes);
+    else startRecording();
+  }
 
   async function handleSave(auto = false) {
-    if (!problem) return;
+    const workspace = workspaceRef.current;
+    // While a resumed attempt loads, the stores still hold the previous page's code and
+    // session id, and saving would write one over the other.
+    if (!problem || !workspace) return;
     if (!user) {
-      setSaveMsg('Sign in to save your progress - your code stays in the editor.');
+      setSaveMsg('Sign in to save your progress - your code will be here when you get back.');
       return;
     }
     setSaving(true);
@@ -217,9 +352,27 @@ export function SessionPage() {
       return currentSessionId ? updateSession(currentSessionId, input) : saveSession(input);
     };
 
+    // Once the server has it, the draft has done its job. Returns false if the page has
+    // moved on to another workspace, whose state is then not this save's to touch.
+    const settle = (id: string): boolean => {
+      const slot = slotOf(workspace);
+      if (workspaceRef.current !== workspace) {
+        if (readDraft(slot, language)?.code === code) clearDrafts(slot);
+        return false;
+      }
+      clearDrafts(slot);
+      workspaceRef.current = { ...workspace, saved: { id, language, code, keystrokes: events } };
+      // Anything typed while the save was in flight is a new draft, of the saved attempt.
+      syncDraft(workspaceRef.current);
+      setCurrentSessionId(id);
+      setRestoredFrom(null);
+      if (urlSessionId !== id) relabel(id);
+      return true;
+    };
+
     try {
       const saved = await persist(oversized ? [] : events);
-      setCurrentSessionId(saved.id);
+      if (!settle(saved.id)) return;
       setSaveMsg(
         oversized
           ? 'Saved - this session is too long to store keystroke replay, so replay is unavailable for it. Your code is saved.'
@@ -239,7 +392,7 @@ export function SessionPage() {
         // Retry once without it so the user's code is never lost to a replay-log problem.
         try {
           const saved = await persist([]);
-          setCurrentSessionId(saved.id);
+          if (!settle(saved.id)) return;
           setSaveMsg('Saved your code, but keystroke replay could not be saved this time.');
         } catch (err2) {
           setSaveMsg(err2 instanceof Error ? err2.message : String(err2));
@@ -263,10 +416,10 @@ export function SessionPage() {
     void handleSave(true);
   }
 
-  if (!problem) {
+  if (!problem || authLoading) {
     return (
       <div className="flex h-full items-center justify-center bg-zinc-950 text-zinc-100">
-        {resolving ? (
+        {resolving || authLoading ? (
           <p className="text-sm text-zinc-500">Loading…</p>
         ) : (
           <div className="text-center">
@@ -290,7 +443,7 @@ export function SessionPage() {
         <div className="flex shrink-0 items-center gap-4">
           <ThemeSwitcher />
           <Timer />
-          <LanguageSelect problem={problem} />
+          <LanguageSelect onChange={handleLanguageChange} />
           <button
             type="button"
             onClick={() => downloadProblem(problem)}
@@ -309,9 +462,7 @@ export function SessionPage() {
               {saving ? 'Saving…' : 'Save'}
             </button>
           ) : (
-            <Link to="/auth" className="text-xs text-blue-400 hover:underline">
-              Sign in to save
-            </Link>
+            <SignInLink className="text-xs text-blue-400 hover:underline">Sign in to save</SignInLink>
           )}
           {saveMsg && <span className="text-xs text-zinc-400">{saveMsg}</span>}
         </div>
@@ -320,10 +471,23 @@ export function SessionPage() {
       {!user && (
         <div className="border-b border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-xs text-zinc-400">
           Guest mode - solve and run freely.{' '}
-          <Link to="/auth" className="text-blue-400 hover:underline">
-            Sign in
-          </Link>{' '}
-          to save your history.
+          <SignInLink /> to save your history.
+        </div>
+      )}
+
+      {restoredFrom && (
+        <div
+          role="status"
+          className="border-b border-zinc-800 bg-blue-500/10 px-4 py-1.5 text-xs text-zinc-300"
+        >
+          Picked up your unsaved work from {restoredFrom}.{' '}
+          <button
+            type="button"
+            onClick={handleDiscardDraft}
+            className="text-blue-400 hover:underline"
+          >
+            {currentSessionId ? 'Go back to the saved version' : 'Start over'}
+          </button>
         </div>
       )}
 

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { listSessionSummaries, deleteSession, setSessionPublic } from './sessions.api';
 import { problems } from '../problems/problems.data';
 import { useCustomProblems } from '../problems/useCustomProblems';
+import { useAuth } from '../../lib/auth';
+import { clearDrafts } from './drafts';
 import type { SessionSummary } from '../../types/session';
 
 const statusColor: Record<string, string> = {
@@ -18,6 +20,7 @@ export function SessionHistory() {
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const { custom } = useCustomProblems();
+  const { user } = useAuth();
 
   useEffect(() => {
     listSessionSummaries()
@@ -25,11 +28,13 @@ export function SessionHistory() {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
-  async function handleDelete(id: string) {
+  async function handleDelete({ id, problemId }: SessionSummary) {
     if (!window.confirm('Delete this attempt? This cannot be undone.')) return;
     setDeletingId(id);
     try {
       await deleteSession(id);
+      // Unsaved changes to it are kept in this browser, and deleting means all of it.
+      clearDrafts({ owner: user?.id ?? null, problemId, sessionId: id });
       setSessions((prev) => prev?.filter((s) => s.id !== id) ?? prev);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -142,7 +147,7 @@ export function SessionHistory() {
               )}
               <button
                 type="button"
-                onClick={() => handleDelete(s.id)}
+                onClick={() => handleDelete(s)}
                 disabled={deletingId === s.id}
                 className="text-xs text-red-400 hover:underline disabled:opacity-50"
               >

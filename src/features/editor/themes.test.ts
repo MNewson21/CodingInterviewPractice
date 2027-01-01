@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildZincRamp, hexToHsl, hslToHex, isDarkHex, normalizeHex } from './themes';
+import { buildZincRamp, hexToHsl, hslToHex, isDarkHex, isLightTheme, normalizeHex } from './themes';
 
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 
@@ -14,6 +14,15 @@ describe('isDarkHex', () => {
   it('classifies dark vs light backgrounds', () => {
     expect(isDarkHex('#0d1117')).toBe(true);
     expect(isDarkHex('#ffffff')).toBe(false);
+  });
+});
+
+describe('isLightTheme', () => {
+  it('goes by the mode, and by the colour only when it is custom', () => {
+    expect(isLightTheme('vs', '#0d1117')).toBe(true);
+    expect(isLightTheme('vs-dark', '#ffffff')).toBe(false);
+    expect(isLightTheme('custom', '#fdf6e3')).toBe(true);
+    expect(isLightTheme('custom', '#0d1117')).toBe(false);
   });
 });
 

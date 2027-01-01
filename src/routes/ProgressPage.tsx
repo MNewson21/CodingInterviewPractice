@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ThemeSwitcher } from '../features/editor/ThemeSwitcher';
 import { SiteFooter } from '../components/SiteFooter';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { SignInLink } from '../features/auth/SignInLink';
 import { useAuth } from '../lib/auth';
 import { listSessionSummaries } from '../features/sessions/sessions.api';
 import { problems } from '../features/problems/problems.data';
@@ -145,12 +146,7 @@ export function ProgressPage() {
           ) : !user ? (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 text-center">
               <p className="text-sm text-zinc-300">Sign in to see your progress.</p>
-              <Link
-                to="/auth"
-                className="mt-3 inline-block rounded-lg bg-blue-500 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-400"
-              >
-                Sign in
-              </Link>
+              <SignInLink className="mt-3 inline-block rounded-lg bg-blue-500 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-400" />
             </div>
           ) : error ? (
             <p className="text-sm text-red-400">Could not load your progress: {error}</p>

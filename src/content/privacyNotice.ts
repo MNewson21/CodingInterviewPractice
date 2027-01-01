@@ -5,7 +5,7 @@ import { SITE } from '../config/site';
  * Identity values come from `SITE` so they stay in sync with the rest of the app.
  * Update the "Last updated" date below whenever the substance changes.
  */
-export const PRIVACY_NOTICE = `_Last updated: 11 June 2026_
+export const PRIVACY_NOTICE = `_Last updated: 31 December 2026_
 
 This notice explains what personal data **${SITE.name}** ("we", "I") collects when you
 use **${SITE.domain}** (the "Service"), why, and your rights under UK GDPR and the Data
@@ -32,6 +32,12 @@ cookies. We do not use advertising or third-party analytics trackers.
 > **Note on keystroke data:** to replay and analyse a practice attempt, the Service records
 > the timing of your keystrokes **within the code editor only**. It is not keylogging
 > outside the editor and is never used to identify you beyond your own account.
+
+> **Note on unsaved work:** so that a refresh or a closed tab does not lose your code, the
+> Service keeps unsaved attempts (your code, its keystroke timing data and the time spent) in
+> your own browser's storage. They are not sent to us unless you save the attempt. A draft is
+> removed when you save or discard it, or after 30 days without being opened. If you use a
+> shared computer without signing in, the next person to use that browser could open it.
 
 > **Note on sharing:** your sessions are private by default. If you choose to **Share** a
 > session, anyone with its link can view that attempt's code and keystroke replay (but not
@@ -66,7 +72,8 @@ else.
 
 - **Account data, sessions, and custom problems:** kept until you delete them or delete your
   account, after which they are removed.
-- Deleting your account cascades to delete your sessions and custom problems.
+- Deleting your account cascades to delete your sessions and custom problems, and removes
+  your unsaved work from the browser you delete it in.
 
 ## 5. Your rights
 

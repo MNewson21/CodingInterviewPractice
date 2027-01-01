@@ -17,7 +17,8 @@ If you're signed in, the list also shows where you stand with each problem:
 - **Solved (green tick)** - at least one of your saved attempts passed every test.
 - **Unfinished (amber dot)** - you saved an attempt but never got a solved run. These rows also get
   a **Resume** button, which reopens your newest attempt with your code, language and
-  elapsed time. Clicking anywhere else on the row starts a fresh attempt as usual.
+  elapsed time. Clicking anywhere else on the row starts a fresh attempt as usual,
+  or picks up one you hadn't saved yet (see [Unsaved work](#unsaved-work)).
 
 Use the **All / Unsolved / Unfinished / Solved** buttons to narrow the list down.
 *Unsolved* means everything you haven't solved, including problems you've never opened;
@@ -90,6 +91,21 @@ It's the best way to review *how* you solved something - where you paused, backt
 or changed approach compare to rather than just whether you passed and solved the problem.
 
 ## 6. Saved sessions
+
+### Unsaved work
+
+Your code is kept in your browser as you type, signed in or not. If you refresh, close the
+tab or go and do something else, opening the problem again picks up where you left off, with
+your language and elapsed time. If you started as a guest, signing in brings you back to
+the problem with your code still there, ready to save.
+
+- **Start over** in the bar at the top throws it away and gives you the starter code. If you
+  were editing a saved session, it says **Go back to the saved version** instead.
+- Each language keeps its own code, so you can switch and come back.
+- It stays in that one browser until you save it, and is cleared after 30 days. To carry on
+  from another device, **Save** it.
+
+### Your sessions
 
 When you're signed in, each attempt can be saved as a **session**. From the home page you
 can:
